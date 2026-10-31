@@ -49,6 +49,14 @@ def search(topic):
 def info(item_id):
     return forward("GET", f"{CATALOG_URL}/info/{item_id}", f"info({item_id})")
 
+@app.route("/purchase/<int:item_id>", methods=["PUT", "POST"])
+def purchase(item_id):
+    return forward("PUT", f"{ORDER_URL}/purchase/{item_id}", f"purchase({item_id})")
+
+
+@app.get("/orders")
+def orders():
+    return forward("GET", f"{ORDER_URL}/orders", "orders()")
 
 if __name__ == "__main__":
     log.info("front-end listening on 0.0.0.0:%d (catalog=%s, order=%s)", PORT, CATALOG_URL, ORDER_URL)
