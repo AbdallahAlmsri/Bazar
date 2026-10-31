@@ -5,7 +5,7 @@ import sqlite3
 import sys
 from contextlib import closing
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 
 DB_PATH = os.environ.get("DB_PATH", "data/catalog.db")
 PORT = int(os.environ.get("PORT", 8081))
@@ -60,6 +60,32 @@ def info(item_id):
     data = row_to_dict(row)
     log.info("QUERY-BY-ITEM id=%d -> %r quantity=%d price=%s",
              item_id, data["title"], data["quantity"], data["price"])
+    return jsonify(data)
+
+@app.route("/update/<int:item_id>", methods=["PUT", "POST"])
+def update(item_id):
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not ({"price", "quantity_delta"} & body.keys()):
+        return jsonify({"error": "JSON body needs 'price' and/or 'quantity_delta'"}), 400
+    price = body.get("price")
+    delta = body.get("quantity_delta", 0)
+    if (price is not None and (isinstance(price, bool) or not isinstance(price, (int, float)) or price < 0)) \
+            or isinstance(delta, bool) or not isinstance(delta, int):
+        return jsonify({"error": "'price' must be a number >= 0, 'quantity_delta' an integer"}), 400
+
+    with closing(get_db()) as conn, conn:
+        cur = conn.execute(
+            "UPDATE books SET price = COALESCE(?, price), quantity = quantity + ? "
+            "WHERE id = ? AND quantity + ? >= 0", (price, delta, item_id, delta))
+        if cur.rowcount == 0:
+            exists = conn.execute("SELECT 1 FROM books WHERE id = ?", (item_id,)).fetchone()
+            if exists is None:
+                return jsonify({"error": f"no book with id {item_id}"}), 404
+            log.info("UPDATE id=%d delta=%d REJECTED (would make stock negative)", item_id, delta)
+            return jsonify({"error": "insufficient stock"}), 409
+        row = conn.execute("SELECT * FROM books WHERE id = ?", (item_id,)).fetchone()
+    data = row_to_dict(row)
+    log.info("UPDATE id=%d -> quantity=%d price=%s", item_id, data["quantity"], data["price"])
     return jsonify(data)
 
 def init_db():
