@@ -4,6 +4,7 @@ import os
 import sqlite3
 import sys
 from contextlib import closing
+from datetime import datetime, timezone
 
 import requests
 from flask import Flask, jsonify
@@ -38,27 +39,39 @@ def fail(status, message):
 
 @app.route("/purchase/<int:item_id>", methods=["PUT", "POST"])
 def purchase(item_id):
-    # step 1: ask the catalog whether the book exists and is in stock
-    r = requests.get(f"{CATALOG_URL}/info/{item_id}", timeout=HTTP_TIMEOUT)
-    if r.status_code == 404:
-        log.info("PURCHASE id=%d -> unknown book", item_id)
-        return fail(404, f"no book with id {item_id}")
-    book = r.json()
-    if book["quantity"] <= 0:
-        log.info("PURCHASE id=%d -> %r out of stock", item_id, book["title"])
-        return fail(409, f"book {book['title']} is out of stock")
+    try:
+        # step 1: ask the catalog whether the book exists and is in stock
+        r = requests.get(f"{CATALOG_URL}/info/{item_id}", timeout=HTTP_TIMEOUT)
+        if r.status_code == 404:
+            log.info("PURCHASE id=%d -> unknown book", item_id)
+            return fail(404, f"no book with id {item_id}")
+        book = r.json()
+        if book["quantity"] <= 0:
+            log.info("PURCHASE id=%d -> %r out of stock", item_id, book["title"])
+            return fail(409, f"book {book['title']} is out of stock")
 
-    # step 2: take one copy. The catalog's update is atomic, so if another buyer took the
-    # last copy since step 1 it answers 409 instead of letting the stock go negative.
-    r = requests.put(f"{CATALOG_URL}/update/{item_id}", json={"quantity_delta": -1}, timeout=HTTP_TIMEOUT)
-    if r.status_code == 409:
-        log.info("PURCHASE id=%d -> %r sold out by another buyer", item_id, book["title"])
-        return fail(409, f"book {book['title']} is out of stock")
-    if r.status_code == 404:
-        return fail(404, f"no book with id {item_id}")
-    left = r.json()["quantity"]
-    log.info("PURCHASE id=%d -> %r, %d left", item_id, book["title"], left)
-    return jsonify({"success": True, "message": f"bought book {book['title']}"})
+        # step 2: take one copy. The catalog's update is atomic, so if another buyer took the
+        # last copy since step 1 it answers 409 instead of letting the stock go negative.
+        r = requests.put(f"{CATALOG_URL}/update/{item_id}", json={"quantity_delta": -1}, timeout=HTTP_TIMEOUT)
+        if r.status_code == 409:
+            log.info("PURCHASE id=%d -> %r sold out by another buyer", item_id, book["title"])
+            return fail(409, f"book {book['title']} is out of stock")
+        if r.status_code == 404:
+            return fail(404, f"no book with id {item_id}")
+        left = r.json()["quantity"]
+    except requests.RequestException as exc:
+        log.error("PURCHASE id=%d -> catalog unreachable: %s", item_id, exc)
+        return fail(503, "catalog service unavailable")
+
+    # step 3: the copy is ours, record the order
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with closing(get_db()) as conn, conn:
+        order_id = conn.execute("INSERT INTO orders (book_id, title, price, timestamp) VALUES (?,?,?,?)",
+                                (item_id, book["title"], book["price"], timestamp)).lastrowid
+    print(f"bought book {book['title']}", flush=True)
+    log.info("PURCHASE id=%d -> order %d, %d left", item_id, order_id, left)
+    return jsonify({"success": True, "message": f"bought book {book['title']}",
+                    "order_id": order_id, "book_id": item_id})
 
 
 @app.get("/orders")
