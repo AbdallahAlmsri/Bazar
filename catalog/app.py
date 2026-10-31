@@ -32,6 +32,35 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
+def row_to_dict(row):
+    return {"id": row["id"], "title": row["title"], "topic": row["topic"],
+            "quantity": row["quantity"], "price": row["price"]}
+
+
+@app.get("/search/<path:topic>")
+def search(topic):
+    topic = topic.strip()
+    with closing(get_db()) as conn:
+        rows = conn.execute("SELECT id, title FROM books WHERE LOWER(topic) = LOWER(?) ORDER BY id",
+                            (topic,)).fetchall()
+    result = [{"id": r["id"], "title": r["title"]} for r in rows]
+    log.info("QUERY-BY-SUBJECT topic=%r -> %d match(es)", topic, len(result))
+    for b in result:
+        log.info("    %d  %s", b["id"], b["title"])
+    return jsonify(result)
+
+
+@app.get("/info/<int:item_id>")
+def info(item_id):
+    with closing(get_db()) as conn:
+        row = conn.execute("SELECT * FROM books WHERE id = ?", (item_id,)).fetchone()
+    if row is None:
+        log.info("QUERY-BY-ITEM id=%d -> not found", item_id)
+        return jsonify({"error": f"no book with id {item_id}"}), 404
+    data = row_to_dict(row)
+    log.info("QUERY-BY-ITEM id=%d -> %r quantity=%d price=%s",
+             item_id, data["title"], data["quantity"], data["price"])
+    return jsonify(data)
 
 def init_db():
     os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
