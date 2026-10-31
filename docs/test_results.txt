@@ -1,0 +1,157 @@
+Bazar.com test results
+Run: 2026-10-31 16:39, system started with: docker compose up --build
+
+=== Order service tests (against the fake catalog) ===
+$ python -m unittest tests.test_order -v
+test_order_is_logged (tests.test_order.OrderService.test_order_is_logged) ... ok
+test_out_of_stock_is_409 (tests.test_order.OrderService.test_out_of_stock_is_409) ... ok
+test_purchase (tests.test_order.OrderService.test_purchase) ... ok
+test_put_also_purchases (tests.test_order.OrderService.test_put_also_purchases) ... ok
+test_unknown_item_is_404 (tests.test_order.OrderService.test_unknown_item_is_404) ... ok
+test_purchase_returns_503 (tests.test_order.OrderWhenCatalogIsDown.test_purchase_returns_503) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 72.458s
+
+OK
+
+=== Catalog and front-end tests ===
+$ python -m unittest tests.test_catalog_frontend -v
+test_bad_body_is_400 (tests.test_catalog_frontend.CatalogUpdate.test_bad_body_is_400) ... ok
+test_cannot_go_negative (tests.test_catalog_frontend.CatalogUpdate.test_cannot_go_negative) ... ok
+test_price_update (tests.test_catalog_frontend.CatalogUpdate.test_price_update) ... ok
+test_stock_change (tests.test_catalog_frontend.CatalogUpdate.test_stock_change) ... ok
+test_unknown_item_is_404 (tests.test_catalog_frontend.CatalogUpdate.test_unknown_item_is_404) ... ok
+test_info_returns_503 (tests.test_catalog_frontend.FrontendWhenBackendsAreDown.test_info_returns_503) ... ok
+test_purchase_returns_503 (tests.test_catalog_frontend.FrontendWhenBackendsAreDown.test_purchase_returns_503) ... ok
+test_search_returns_503 (tests.test_catalog_frontend.FrontendWhenBackendsAreDown.test_search_returns_503) ... ok
+test_info (tests.test_catalog_frontend.SearchAndInfo.test_info) ... ok
+test_info_unknown_is_404 (tests.test_catalog_frontend.SearchAndInfo.test_info_unknown_is_404) ... ok
+test_search_distributed_systems (tests.test_catalog_frontend.SearchAndInfo.test_search_distributed_systems) ... ok
+test_search_is_case_insensitive (tests.test_catalog_frontend.SearchAndInfo.test_search_is_case_insensitive) ... ok
+test_search_unknown_topic_is_empty (tests.test_catalog_frontend.SearchAndInfo.test_search_unknown_topic_is_empty) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 19.443s
+
+OK
+
+=== Concurrency test: 20 clients race for 5 copies ===
+$ python -m unittest tests.test_concurrency -v
+test_20_clients_race_for_5_copies (tests.test_concurrency.Concurrency.test_20_clients_race_for_5_copies) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.212s
+
+OK
+
+  20 clients: 5 bought, 15 got out of stock
+
+=== Client demo ===
+$ python client/client.py demo
+
+[1] search 'distributed systems'
+  id  title                                             
+  --  --------------------------------------------------
+  1   How to get a good grade in DOS in 40 minutes a day
+  2   RPCs for Noobs                                    
+
+[2] search 'undergraduate school'
+  id  title                                            
+  --  -------------------------------------------------
+  3   Xen and the Art of Surviving Undergraduate School
+  4   Cooking for the Impatient Undergrad              
+
+[3] search an unknown topic
+  no books on 'cooking'
+
+[4] info on book 2
+  id  title           topic                quantity  price
+  --  --------------  -------------------  --------  -----
+  2   RPCs for Noobs  distributed systems  1         50.0 
+
+[5] set book 2 to 2 copies
+  restocked RPCs for Noobs: now 2 in stock
+
+[6] buy book 2 (copy 1 of 2)
+  OK: bought book RPCs for Noobs (order #6)
+
+[7] buy book 2 (copy 2 of 2)
+  OK: bought book RPCs for Noobs (order #7)
+
+[8] buy book 2 again -> out of stock
+  ERROR (409): book RPCs for Noobs is out of stock
+
+[9] info on book 2 -> 0 left
+  id  title           topic                quantity  price
+  --  --------------  -------------------  --------  -----
+  2   RPCs for Noobs  distributed systems  0         50.0 
+
+[10] restock book 2 with 5 copies
+  restocked RPCs for Noobs: now 5 in stock
+
+[11] buy book 2 after restock
+  OK: bought book RPCs for Noobs (order #8)
+
+[12] buy unknown book 99 -> 404
+  ERROR (404): no book with id 99
+
+[13] info on unknown book 99 -> 404
+  ERROR (404): no book with id 99
+
+[14] remove more copies than exist -> 409
+  ERROR (409): insufficient stock
+
+[15] order log
+  order_id  book_id  title                                               price  timestamp           
+  --------  -------  --------------------------------------------------  -----  --------------------
+  1         1        How to get a good grade in DOS in 40 minutes a day  40.0   2026-10-31T14:41:05Z
+  2         1        How to get a good grade in DOS in 40 minutes a day  40.0   2026-10-31T14:41:05Z
+  3         1        How to get a good grade in DOS in 40 minutes a day  40.0   2026-10-31T14:41:05Z
+  4         1        How to get a good grade in DOS in 40 minutes a day  40.0   2026-10-31T14:41:05Z
+  5         1        How to get a good grade in DOS in 40 minutes a day  40.0   2026-10-31T14:41:05Z
+  6         2        RPCs for Noobs                                      50.0   2026-10-31T14:41:05Z
+  7         2        RPCs for Noobs                                      50.0   2026-10-31T14:41:06Z
+  8         2        RPCs for Noobs                                      50.0   2026-10-31T14:41:06Z
+
+[16] front-end unreachable -> client reports it instead of crashing
+  ERROR (no connection): cannot reach http://localhost:1/search/distributed%20systems: ConnectionError
+
+=== Order service log (docker compose logs order) ===
+14:39:21 [order] order listening on 0.0.0.0:8082 (db=/app/data/orders.db, catalog=http://catalog:8081)
+14:41:05 [order] ORDERS -> 0 order(s)
+bought book How to get a good grade in DOS in 40 minutes a day
+14:41:05 [order] PURCHASE id=1 -> order 1, 4 left
+bought book How to get a good grade in DOS in 40 minutes a day
+14:41:05 [order] PURCHASE id=1 -> order 2, 3 left
+bought book How to get a good grade in DOS in 40 minutes a day
+14:41:05 [order] PURCHASE id=1 -> order 3, 2 left
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+bought book How to get a good grade in DOS in 40 minutes a day
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] PURCHASE id=1 -> order 4, 1 left
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+bought book How to get a good grade in DOS in 40 minutes a day
+14:41:05 [order] PURCHASE id=1 -> order 5, 0 left
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' out of stock
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] PURCHASE id=1 -> 'How to get a good grade in DOS in 40 minutes a day' sold out by another buyer
+14:41:05 [order] ORDERS -> 5 order(s)
+bought book RPCs for Noobs
+14:41:05 [order] PURCHASE id=2 -> order 6, 1 left
+bought book RPCs for Noobs
+14:41:06 [order] PURCHASE id=2 -> order 7, 0 left
+14:41:06 [order] PURCHASE id=2 -> 'RPCs for Noobs' out of stock
+bought book RPCs for Noobs
+14:41:06 [order] PURCHASE id=2 -> order 8, 4 left
+14:41:06 [order] PURCHASE id=99 -> unknown book
+14:41:06 [order] ORDERS -> 8 order(s)
