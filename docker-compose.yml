@@ -1,0 +1,61 @@
+# Bazar.com: three services, each in its own container.
+#   docker compose up --build        then the client talks to http://localhost:8080
+# The SQLite files live in named volumes, so stock and orders survive restarts.
+# `docker compose down -v` wipes them and the catalog re-seeds the 4 books.
+
+x-healthcheck: &healthcheck
+  # the slim Python image has no curl, so the check uses Python itself
+  test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://localhost:{os.environ[\"PORT\"]}/health', timeout=3)"]
+  interval: 5s
+  timeout: 4s
+  retries: 5
+  start_period: 5s
+
+services:
+  catalog:
+    build: ./catalog
+    environment:
+      PORT: "8081"
+      DB_PATH: /app/data/catalog.db
+    volumes:
+      - catalog-data:/app/data
+    ports:
+      - "8081:8081"
+    healthcheck: *healthcheck
+    restart: unless-stopped
+
+  order:
+    build: ./order
+    environment:
+      PORT: "8082"
+      DB_PATH: /app/data/orders.db
+      CATALOG_URL: http://catalog:8081
+    volumes:
+      - order-data:/app/data
+    ports:
+      - "8082:8082"
+    depends_on:
+      catalog:
+        condition: service_healthy
+    healthcheck: *healthcheck
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    environment:
+      PORT: "8080"
+      CATALOG_URL: http://catalog:8081
+      ORDER_URL: http://order:8082
+    ports:
+      - "8080:8080"
+    depends_on:
+      catalog:
+        condition: service_healthy
+      order:
+        condition: service_healthy
+    healthcheck: *healthcheck
+    restart: unless-stopped
+
+volumes:
+  catalog-data:
+  order-data:
