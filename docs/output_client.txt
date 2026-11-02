@@ -1,0 +1,62 @@
+
+[1] search 'distributed systems'
+  id  title                                             
+  --  --------------------------------------------------
+  1   How to get a good grade in DOS in 40 minutes a day
+  2   RPCs for Noobs                                    
+
+[2] search 'undergraduate school'
+  id  title                                            
+  --  -------------------------------------------------
+  3   Xen and the Art of Surviving Undergraduate School
+  4   Cooking for the Impatient Undergrad              
+
+[3] search an unknown topic
+  no books on 'cooking'
+
+[4] info on book 2
+  id  title           topic                quantity  price
+  --  --------------  -------------------  --------  -----
+  2   RPCs for Noobs  distributed systems  5         50.0 
+
+[5] set book 2 to 2 copies
+  restocked RPCs for Noobs: now 2 in stock
+
+[6] buy book 2 (copy 1 of 2)
+  OK: bought book RPCs for Noobs (order #1)
+
+[7] buy book 2 (copy 2 of 2)
+  OK: bought book RPCs for Noobs (order #2)
+
+[8] buy book 2 again -> out of stock
+  ERROR (409): book RPCs for Noobs is out of stock
+
+[9] info on book 2 -> 0 left
+  id  title           topic                quantity  price
+  --  --------------  -------------------  --------  -----
+  2   RPCs for Noobs  distributed systems  0         50.0 
+
+[10] restock book 2 with 5 copies
+  restocked RPCs for Noobs: now 5 in stock
+
+[11] buy book 2 after restock
+  OK: bought book RPCs for Noobs (order #3)
+
+[12] buy unknown book 99 -> 404
+  ERROR (404): no book with id 99
+
+[13] info on unknown book 99 -> 404
+  ERROR (404): no book with id 99
+
+[14] remove more copies than exist -> 409
+  ERROR (409): insufficient stock
+
+[15] order log
+  order_id  book_id  title           price  timestamp           
+  --------  -------  --------------  -----  --------------------
+  1         2        RPCs for Noobs  50.0   2026-11-02T07:29:24Z
+  2         2        RPCs for Noobs  50.0   2026-11-02T07:29:24Z
+  3         2        RPCs for Noobs  50.0   2026-11-02T07:29:24Z
+
+[16] front-end unreachable -> client reports it instead of crashing
+  ERROR (no connection): cannot reach http://localhost:1/search/distributed%20systems: ConnectionError

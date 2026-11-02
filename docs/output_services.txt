@@ -1,0 +1,54 @@
+catalog-1   | 07:29:06 [catalog] database was empty - seeded 4 books
+order-1     | 07:29:11 [order] order listening on 0.0.0.0:8082 (db=/app/data/orders.db, catalog=http://catalog:8081)
+order-1     |  * Serving Flask app 'app'
+order-1     |  * Debug mode: off
+order-1     | bought book RPCs for Noobs
+order-1     | 07:29:24 [order] PURCHASE id=2 -> order 1, 1 left
+order-1     | bought book RPCs for Noobs
+order-1     | 07:29:24 [order] PURCHASE id=2 -> order 2, 0 left
+order-1     | 07:29:24 [order] PURCHASE id=2 -> 'RPCs for Noobs' out of stock
+order-1     | bought book RPCs for Noobs
+order-1     | 07:29:24 [order] PURCHASE id=2 -> order 3, 4 left
+order-1     | 07:29:24 [order] PURCHASE id=99 -> unknown book
+catalog-1   | 07:29:06 [catalog] catalog listening on 0.0.0.0:8081 (db=/app/data/catalog.db)
+catalog-1   |  * Serving Flask app 'app'
+catalog-1   |  * Debug mode: off
+catalog-1   | 07:29:23 [catalog] QUERY-BY-SUBJECT topic='distributed systems' -> 2 match(es)
+catalog-1   | 07:29:23 [catalog]     1  How to get a good grade in DOS in 40 minutes a day
+catalog-1   | 07:29:23 [catalog]     2  RPCs for Noobs
+catalog-1   | 07:29:23 [catalog] QUERY-BY-SUBJECT topic='undergraduate school' -> 2 match(es)
+catalog-1   | 07:29:23 [catalog]     3  Xen and the Art of Surviving Undergraduate School
+catalog-1   | 07:29:23 [catalog]     4  Cooking for the Impatient Undergrad
+catalog-1   | 07:29:23 [catalog] QUERY-BY-SUBJECT topic='cooking' -> 0 match(es)
+catalog-1   | 07:29:23 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=5 price=50.0
+catalog-1   | 07:29:24 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=5 price=50.0
+catalog-1   | 07:29:24 [catalog] UPDATE id=2 -> quantity=2 price=50.0
+order-1     | 07:29:24 [order] ORDERS -> 3 order(s)
+catalog-1   | 07:29:24 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=2 price=50.0
+catalog-1   | 07:29:24 [catalog] UPDATE id=2 -> quantity=1 price=50.0
+catalog-1   | 07:29:24 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=1 price=50.0
+catalog-1   | 07:29:24 [catalog] UPDATE id=2 -> quantity=0 price=50.0
+catalog-1   | 07:29:24 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=0 price=50.0
+catalog-1   | 07:29:24 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=0 price=50.0
+catalog-1   | 07:29:24 [catalog] UPDATE id=2 -> quantity=5 price=50.0
+catalog-1   | 07:29:24 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=5 price=50.0
+catalog-1   | 07:29:24 [catalog] UPDATE id=2 -> quantity=4 price=50.0
+catalog-1   | 07:29:24 [catalog] QUERY-BY-ITEM id=99 -> not found
+catalog-1   | 07:29:24 [catalog] QUERY-BY-ITEM id=99 -> not found
+catalog-1   | 07:29:24 [catalog] UPDATE id=2 delta=-1000 REJECTED (would make stock negative)
+frontend-1  | 07:29:16 [frontend] front-end listening on 0.0.0.0:8080 (catalog=http://catalog:8081, order=http://order:8082)
+frontend-1  |  * Serving Flask app 'app'
+frontend-1  |  * Debug mode: off
+frontend-1  | 07:29:23 [frontend] search('distributed systems') -> GET http://catalog:8081/search/distributed%20systems => HTTP 200
+frontend-1  | 07:29:23 [frontend] search('undergraduate school') -> GET http://catalog:8081/search/undergraduate%20school => HTTP 200
+frontend-1  | 07:29:23 [frontend] search('cooking') -> GET http://catalog:8081/search/cooking => HTTP 200
+frontend-1  | 07:29:23 [frontend] info(2) -> GET http://catalog:8081/info/2 => HTTP 200
+frontend-1  | 07:29:24 [frontend] info(2) -> GET http://catalog:8081/info/2 => HTTP 200
+frontend-1  | 07:29:24 [frontend] purchase(2) -> PUT http://order:8082/purchase/2 => HTTP 200
+frontend-1  | 07:29:24 [frontend] purchase(2) -> PUT http://order:8082/purchase/2 => HTTP 200
+frontend-1  | 07:29:24 [frontend] purchase(2) -> PUT http://order:8082/purchase/2 => HTTP 409
+frontend-1  | 07:29:24 [frontend] info(2) -> GET http://catalog:8081/info/2 => HTTP 200
+frontend-1  | 07:29:24 [frontend] purchase(2) -> PUT http://order:8082/purchase/2 => HTTP 200
+frontend-1  | 07:29:24 [frontend] purchase(99) -> PUT http://order:8082/purchase/99 => HTTP 404
+frontend-1  | 07:29:24 [frontend] info(99) -> GET http://catalog:8081/info/99 => HTTP 404
+frontend-1  | 07:29:24 [frontend] orders() -> GET http://order:8082/orders => HTTP 200
