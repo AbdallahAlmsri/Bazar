@@ -1,4 +1,4 @@
-# Bazar.com - multi-tier online book store (DOS Lab 1)
+# Bazar.com - multi-tier online book store
 
 Bazar.com is a small online book store with four books, built as three microservices that talk over HTTP/REST and run in separate Docker containers.
 

@@ -222,3 +222,4 @@ __marimo__/
 # Bazar.com
 data/
 *.db
+.idea/
