@@ -114,6 +114,36 @@ one to the right back-end, relaying the back-end's JSON body and status code.
 If the back-end cannot be reached the front-end answers
 `503 {"error": "back-end service unavailable"}`.
 
+### Replication and load balancing (Lab 2)
+
+The catalog and the order service each run as two replicas. The front-end is not replicated.
+It reads the replica lists from environment variables (comma-separated; the single
+`CATALOG_URL` / `ORDER_URL` of Lab 1 still work):
+
+```
+CATALOG_URLS=http://catalog1:8081,http://catalog2:8081
+ORDER_URLS=http://order1:8082,http://order2:8082
+```
+
+Requests are spread round-robin, one request at a time. If a replica is down, a read is
+retried on the next replica. A write (purchase) is retried only if it provably never reached
+the replica, so an order is never placed twice. If every replica is down the answer is 503.
+
+### Cache invalidation (Lab 2)
+
+The front-end keeps an in-memory LRU cache of `GET /info/<id>` and `GET /search/<topic>`
+answers (`CACHE_ENABLED`, `CACHE_MAX_ITEMS`). Before a catalog replica changes a book in its
+database it must tell the front-end to forget that book:
+
+| Route                      | Meaning                                                        |
+|----------------------------|----------------------------------------------------------------|
+| `DELETE /cache/<id>`       | Drop book `<id>` from the cache. Reply `200 {"invalidated": true}` if it was cached, `{"invalidated": false}` if not. Always 200. |
+| `POST /cache/clear`        | Empty the cache (used between experiments).                    |
+| `GET /cache/stats`         | Hits, misses, hit rate, size, evictions, invalidations.        |
+
+Catalog replicas find the front-end through the `FRONTEND_URL` environment variable.
+
+
 ## Test stubs
 
 `stubs/fake_catalog.py` is an in-memory catalog that follows this contract, so the
