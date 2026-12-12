@@ -8,11 +8,14 @@ import requests
 from flask import Flask, jsonify
 
 from balancer import Balancer, parse_urls
+from cache import LRUCache
 
 CATALOG_URLS = parse_urls(os.environ.get("CATALOG_URLS") or os.environ.get("CATALOG_URL", "http://localhost:8081"))
 ORDER_URLS = parse_urls(os.environ.get("ORDER_URLS") or os.environ.get("ORDER_URL", "http://localhost:8082"))
 PORT = int(os.environ.get("PORT", 8080))
 HTTP_TIMEOUT = float(os.environ.get("HTTP_TIMEOUT", 10))
+CACHE_ENABLED = os.environ.get("CACHE_ENABLED", "true").lower() not in ("0", "false", "no")
+CACHE_MAX_ITEMS = int(os.environ.get("CACHE_MAX_ITEMS", 128))
 
 logging.basicConfig(stream=sys.stdout, level=logging.INFO,
                     format="%(asctime)s [frontend] %(message)s", datefmt="%H:%M:%S")
@@ -23,18 +26,30 @@ app = Flask(__name__)
 
 catalog = Balancer("catalog", CATALOG_URLS)
 order = Balancer("order", ORDER_URLS)
+cache = LRUCache(CACHE_MAX_ITEMS)
 
 
-def forward(balancer, method, path, what):
-    """Relay a back-end's JSON body and status code; 503 if no replica answers."""
+def forward(balancer, method, path, what, cache_key=None):
+    """Relay a back-end's JSON body and status code; 503 if no replica answers.
+    With a cache_key, answer from the cache when possible and cache successful replies."""
+    use_cache = cache_key is not None and CACHE_ENABLED
+    if use_cache:
+        found, body = cache.get(cache_key)
+        if found:
+            log.info("%s => cache HIT", what)
+            return jsonify(body), 200, {"X-Cache": "HIT"}
+        ticket = cache.ticket(cache_key)
     try:
         r, replica = balancer.request(method, path, timeout=HTTP_TIMEOUT)
         try:
             body = r.json()
         except ValueError:
             body = {"error": "back-end returned a non-JSON response"}
-        log.info("%s -> %s %s%s => HTTP %d", what, method, replica, path, r.status_code)
-        return jsonify(body), r.status_code
+        log.info("%s -> %s %s%s => HTTP %d%s", what, method, replica, path, r.status_code,
+                 " (cache MISS)" if use_cache else "")
+        if use_cache and r.status_code == 200:
+            cache.put(cache_key, body, ticket)
+        return jsonify(body), r.status_code, ({"X-Cache": "MISS"} if use_cache else {})
     except requests.RequestException as exc:
         log.error("%s -> %s %s FAILED on every replica: %s", what, method, path, exc)
         return jsonify({"error": "back-end service unavailable"}), 503
@@ -47,12 +62,13 @@ def health():
 
 @app.get("/search/<path:topic>")
 def search(topic):
-    return forward(catalog, "GET", f"/search/{quote(topic.strip())}", f"search({topic!r})")
+    return forward(catalog, "GET", f"/search/{quote(topic.strip())}", f"search({topic!r})",
+                   cache_key=("search", topic.strip().lower()))
 
 
 @app.get("/info/<int:item_id>")
 def info(item_id):
-    return forward(catalog, "GET", f"/info/{item_id}", f"info({item_id})")
+    return forward(catalog, "GET", f"/info/{item_id}", f"info({item_id})", cache_key=("info", item_id))
 
 
 @app.route("/purchase/<int:item_id>", methods=["PUT", "POST"])
@@ -66,5 +82,6 @@ def orders():
 
 
 if __name__ == "__main__":
-    log.info("front-end listening on 0.0.0.0:%d (catalog=%s, order=%s)", PORT, CATALOG_URLS, ORDER_URLS)
+    log.info("front-end listening on 0.0.0.0:%d (catalog=%s, order=%s, cache=%s)", PORT, CATALOG_URLS, ORDER_URLS,
+             f"on, max {CACHE_MAX_ITEMS}" if CACHE_ENABLED else "off")
     app.run(host="0.0.0.0", port=PORT, threaded=True)
