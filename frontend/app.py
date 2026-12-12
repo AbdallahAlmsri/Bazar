@@ -81,6 +81,25 @@ def orders():
     return forward(order, "GET", "/orders", "orders()")
 
 
+@app.delete("/cache/<int:item_id>")
+def invalidate(item_id):
+    removed = cache.invalidate(("info", item_id))
+    log.info("invalidate(%d) => %s", item_id, "removed" if removed else "was not cached")
+    return jsonify({"invalidated": removed})
+
+
+@app.post("/cache/clear")
+def clear_cache():
+    cache.clear()
+    cache.reset_stats()
+    return jsonify({"cleared": True})
+
+
+@app.get("/cache/stats")
+def cache_stats():
+    return jsonify(cache.stats())
+
+
 if __name__ == "__main__":
     log.info("front-end listening on 0.0.0.0:%d (catalog=%s, order=%s, cache=%s)", PORT, CATALOG_URLS, ORDER_URLS,
              f"on, max {CACHE_MAX_ITEMS}" if CACHE_ENABLED else "off")
