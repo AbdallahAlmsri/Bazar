@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Runs Experiment 1 against docker compose: once with the cache, once without.
+# Experiment 1 against docker compose, with the cache on and off, measured two ways:
+#   host-*  the client runs on this machine and goes through Docker's port forwarding
+#   net-*   the client runs inside the front-end container, on the Docker network
 #   bash scripts/run_experiment1.sh [extra benchmark.py arguments]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY="${PYTHON:-python}"
+export MSYS_NO_PATHCONV=1
 
 wait_up() {
   for _ in $(seq 60); do
@@ -13,12 +16,25 @@ wait_up() {
   echo "front-end did not come up" >&2; exit 1
 }
 
-CACHE_ENABLED=true docker compose up -d --build
-wait_up
-"$PY" scripts/benchmark.py --label with-cache "$@"
+run_net() {
+  local container
+  container=$(docker compose ps -q frontend)
+  docker cp scripts/benchmark.py "$container":/tmp/benchmark.py
+  docker compose exec -T frontend python /tmp/benchmark.py --label "$1" \
+    --frontend http://localhost:8080 --catalog http://catalog:8081 --out /tmp/results "${@:2}"
+  mkdir -p docs/results
+  docker cp "$container":/tmp/results/. docs/results/
+}
 
-CACHE_ENABLED=false docker compose up -d --force-recreate frontend
-wait_up
-"$PY" scripts/benchmark.py --label no-cache "$@"
+for mode in true false; do
+  suffix=$([ "$mode" = true ] && echo with-cache || echo no-cache)
+  export CACHE_ENABLED=$mode
+  docker compose up -d --build
+  docker compose up -d --force-recreate frontend
+  wait_up
+  "$PY" scripts/benchmark.py --label "host-$suffix" "$@"
+  run_net "net-$suffix" "$@"
+done
 
-CACHE_ENABLED=true docker compose up -d --force-recreate frontend
+export CACHE_ENABLED=true
+docker compose up -d --force-recreate frontend

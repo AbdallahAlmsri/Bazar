@@ -1,0 +1,4 @@
+label,op,requests,ok,cache_hits,mean_ms,median_ms,p95_ms,min_ms,max_ms
+net-no-cache,info,500,500,0,5.15,4.54,7.49,3.526,8.601
+net-no-cache,search,100,100,0,4.51,4.23,6.12,3.776,8.963
+net-no-cache,buy,50,50,0,49.11,48.39,56.8,38.445,90.682

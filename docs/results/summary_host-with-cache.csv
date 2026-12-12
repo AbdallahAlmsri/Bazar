@@ -1,0 +1,4 @@
+label,op,requests,ok,cache_hits,mean_ms,median_ms,p95_ms,min_ms,max_ms
+host-with-cache,info,500,500,496,15.89,10.75,31.4,4.002,34.491
+host-with-cache,search,100,100,98,19.29,20.13,31.86,4.511,36.936
+host-with-cache,buy,50,50,0,63.15,60.85,83.05,39.961,92.369
