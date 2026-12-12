@@ -3,10 +3,14 @@ import logging
 import os
 import sys
 import threading
+import time
 
+import requests
 from flask import Flask, jsonify, request
 
 PORT = int(os.environ.get("PORT", 8081))
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "").rstrip("/")
+INFO_DELAY = float(os.environ.get("INFO_DELAY", 0))
 
 # (id, title, topic, quantity, price) - same books as the real catalog
 SEED_BOOKS = [
@@ -37,6 +41,15 @@ def reset(stock=None):
             books[book_id]["quantity"] = quantity
 
 
+def invalidate(item_id):
+    if not FRONTEND_URL:
+        return
+    try:
+        requests.delete(f"{FRONTEND_URL}/cache/{item_id}", timeout=5)
+    except requests.RequestException as exc:
+        log.error("invalidation of %d failed: %s", item_id, exc)
+
+
 @app.get("/health")
 def health():
     return jsonify({"status": "ok"})
@@ -56,7 +69,9 @@ def info(item_id):
         book = books.get(item_id)
         if book is None:
             return jsonify({"error": f"no book with id {item_id}"}), 404
-        return jsonify(dict(book))
+        snapshot = dict(book)
+    time.sleep(INFO_DELAY)
+    return jsonify(snapshot)
 
 
 @app.route("/update/<int:item_id>", methods=["PUT", "POST"])
@@ -74,6 +89,7 @@ def update(item_id):
         book = books.get(item_id)
         if book is None:
             return jsonify({"error": f"no book with id {item_id}"}), 404
+        invalidate(item_id)
         if book["quantity"] + delta < 0:
             log.info("UPDATE id=%d delta=%d REJECTED (would make stock negative)", item_id, delta)
             return jsonify({"error": "insufficient stock"}), 409
