@@ -5,6 +5,7 @@ import sqlite3
 import sys
 from contextlib import closing
 
+import requests
 from flask import Flask, jsonify, request
 
 DB_PATH = os.environ.get("DB_PATH", "data/catalog.db")
@@ -12,6 +13,7 @@ PORT = int(os.environ.get("PORT", 8081))
 REPLICA_ID = os.environ.get("REPLICA_ID", "1")
 PEER_URL = os.environ.get("PEER_URL", "").rstrip("/")
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "").rstrip("/")
+INVALIDATE_TIMEOUT = float(os.environ.get("INVALIDATE_TIMEOUT", 2))
 
 # (id, title, topic, quantity, price)
 SEED_BOOKS = [
@@ -41,6 +43,16 @@ def get_db():
 def row_to_dict(row):
     return {"id": row["id"], "title": row["title"], "topic": row["topic"],
             "quantity": row["quantity"], "price": row["price"]}
+
+
+def invalidate_frontend(item_id, when):
+    """Tell the front-end to drop its cached copy of a book. A failure is logged, not fatal."""
+    if not FRONTEND_URL:
+        return
+    try:
+        requests.delete(f"{FRONTEND_URL}/cache/{item_id}", timeout=INVALIDATE_TIMEOUT)
+    except requests.RequestException as exc:
+        log.warning("cache invalidation of book %d (%s write) failed: %s", item_id, when, exc)
 
 
 @app.get("/search/<path:topic>")
@@ -79,6 +91,7 @@ def update(item_id):
             or isinstance(delta, bool) or not isinstance(delta, int):
         return jsonify({"error": "'price' must be a number >= 0, 'quantity_delta' an integer"}), 400
 
+    invalidate_frontend(item_id, "before")
     with closing(get_db()) as conn, conn:
         cur = conn.execute(
             "UPDATE books SET price = COALESCE(?, price), quantity = quantity + ? "
@@ -90,6 +103,7 @@ def update(item_id):
             log.info("UPDATE id=%d delta=%d REJECTED (would make stock negative)", item_id, delta)
             return jsonify({"error": "insufficient stock"}), 409
         row = conn.execute("SELECT * FROM books WHERE id = ?", (item_id,)).fetchone()
+    invalidate_frontend(item_id, "after")
     data = row_to_dict(row)
     log.info("UPDATE id=%d -> quantity=%d price=%s", item_id, data["quantity"], data["price"])
     return jsonify(data)
