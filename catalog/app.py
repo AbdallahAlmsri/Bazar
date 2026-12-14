@@ -9,6 +9,9 @@ from flask import Flask, jsonify, request
 
 DB_PATH = os.environ.get("DB_PATH", "data/catalog.db")
 PORT = int(os.environ.get("PORT", 8081))
+REPLICA_ID = os.environ.get("REPLICA_ID", "1")
+PEER_URL = os.environ.get("PEER_URL", "").rstrip("/")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "").rstrip("/")
 
 # (id, title, topic, quantity, price)
 SEED_BOOKS = [
@@ -16,6 +19,9 @@ SEED_BOOKS = [
     (2, "RPCs for Noobs", "distributed systems", 5, 50.0),
     (3, "Xen and the Art of Surviving Undergraduate School", "undergraduate school", 8, 30.0),
     (4, "Cooking for the Impatient Undergrad", "undergraduate school", 12, 25.0),
+    (5, "How to finish Project 3 on time", "course projects", 10, 35.0),
+    (6, "Why theory classes are so hard.", "theory classes", 10, 28.0),
+    (7, "Spring in the Pioneer Valley", "spring break", 10, 45.0),
 ]
 
 logging.basicConfig(stream=sys.stdout, level=logging.INFO,
@@ -97,18 +103,19 @@ def init_db():
                             topic TEXT NOT NULL,
                             quantity INTEGER NOT NULL CHECK (quantity >= 0),
                             price REAL NOT NULL CHECK (price >= 0))""")
-        if conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 0:
-            conn.executemany("INSERT INTO books VALUES (?,?,?,?,?)", SEED_BOOKS)
-            log.info("database was empty - seeded %d books", len(SEED_BOOKS))
+        added = conn.executemany("INSERT OR IGNORE INTO books VALUES (?,?,?,?,?)", SEED_BOOKS).rowcount
+        if added:
+            log.info("seeded %d missing book(s)", added)
 
 
 @app.get("/health")
 def health():
-    return jsonify({"status": "ok"})
+    return jsonify({"status": "ok", "replica": REPLICA_ID})
 
 
 init_db()
 
 if __name__ == "__main__":
-    log.info("catalog listening on 0.0.0.0:%d (db=%s)", PORT, DB_PATH)
+    log.info("catalog replica %s listening on 0.0.0.0:%d (db=%s, peer=%s, front-end=%s)",
+             REPLICA_ID, PORT, DB_PATH, PEER_URL or "none", FRONTEND_URL or "none")
     app.run(host="0.0.0.0", port=PORT, threaded=True)
