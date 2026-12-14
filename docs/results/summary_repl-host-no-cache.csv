@@ -1,0 +1,4 @@
+label,op,requests,ok,cache_hits,mean_ms,median_ms,p95_ms,min_ms,max_ms
+repl-host-no-cache,info,500,500,0,17.52,15.07,32.77,6.897,43.642
+repl-host-no-cache,search,100,100,0,19.23,16.42,35.9,7.976,41.187
+repl-host-no-cache,buy,50,50,0,89.6,89.46,114.57,56.48,121.976

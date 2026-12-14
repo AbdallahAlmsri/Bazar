@@ -4,6 +4,8 @@
 # its own SQLite file in its own named volume, so stock and orders survive restarts.
 # `docker compose down -v` wipes them and the catalog re-seeds the 7 books.
 #
+# CATALOG_FRONTEND_URL= (set but empty) stops the catalog replicas from invalidating the cache;
+# only Experiment 2 uses it.
 # Ports on the host: front-end 8080, catalog1 8081, order1 8082, catalog2 8083, order2 8084.
 
 x-healthcheck: &healthcheck
@@ -38,7 +40,7 @@ services:
       REPLICA_ID: "1"
       PRIMARY: "true"
       PEER_URL: http://catalog2:8081
-      FRONTEND_URL: http://frontend:8080
+      FRONTEND_URL: ${CATALOG_FRONTEND_URL-http://frontend:8080}
     volumes:
       - catalog1-data:/app/data
     ports:
@@ -52,7 +54,7 @@ services:
       REPLICA_ID: "2"
       PRIMARY: "false"
       PEER_URL: http://catalog1:8081
-      FRONTEND_URL: http://frontend:8080
+      FRONTEND_URL: ${CATALOG_FRONTEND_URL-http://frontend:8080}
     volumes:
       - catalog2-data:/app/data
     ports:

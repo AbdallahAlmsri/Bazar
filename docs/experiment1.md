@@ -35,3 +35,22 @@ Cache hit rate in the with-cache runs: 496 of 500 `/info` and 98 of 100 `/search
 ## Limits
 
 One run per configuration, one sequential client, four books, and a single catalog and order container. Invalidation overhead and the latency of a miss after an invalidation are measured in Experiment 2. Every purchase here also invalidates in the replicated system, so purchase latency with the cache is expected to rise by one extra request once the catalog replicas push invalidations.
+
+## Replicated stack
+
+The same experiment, repeated after adding two catalog replicas (primary and backup), two order replicas and cache invalidation (`LABEL_PREFIX=repl- bash scripts/run_experiment1.sh`; data in `docs/results/*repl-*`).
+
+| Vantage | Operation | Without cache | With cache | Change |
+|---|---|---:|---:|---:|
+| net  | query by item (`/info`)   | 5.32  | 2.77  | -48% |
+| net  | search by topic           | 5.66  | 2.81  | -50% |
+| net  | purchase                  | 89.65 | 85.43 | -5% (noise) |
+| host | query by item (`/info`)   | 17.52 | 13.65 | -22% |
+| host | search by topic           | 19.23 | 13.24 | -31% |
+| host | purchase                  | 89.60 | 99.94 | +12% (noise) |
+
+![Mean response time, replicated stack](results/repl-experiment1_latency.png)
+
+- **The cache helps as much as before** (about 2x on reads, same 99% hit rate), and reads cost the same with replicas as without (5.3 ms vs 5.2 ms uncached from inside the network), because the front-end only has to pick a replica.
+- **Purchases are slower with replicas**: 89.7 ms against 49.1 ms uncached from inside the network. A purchase now also copies the stock change to the backup, copies the order to the other order replica, makes two invalidation calls (Experiment 2 measures about 6 ms for those), and goes through an extra hop whenever the order service picked the backup catalog. We measured the invalidations separately but not the other parts, so we cannot say how the remaining difference splits between them.
+- **Purchases are not helped by the cache**, as before; the host-side +12% is within the spread of the single runs.

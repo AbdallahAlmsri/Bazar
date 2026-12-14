@@ -1,0 +1,5 @@
+scenario,rounds,stale_reads,reads_served_from_cache_after_write
+stock change on the primary,50,0,0
+stock change on the backup (forwarded),50,0,0
+price change,50,0,0
+purchase through the front-end,50,0,0
