@@ -72,7 +72,10 @@ The load balancer, the cache and the cache consistency checks start their own pr
 
 ```
 python -m unittest tests.test_balancer tests.test_cache_unit tests.test_cache_consistency -v
+python -m unittest tests.test_catalog_invalidation tests.test_order_failover tests.test_replication -v
 ```
+
+`tests.test_replication` runs two catalog and two order replicas itself and checks sync, catch-up after a restart, failover and the last-copy race across replicas. `tests.test_concurrency` (needs `docker compose up`) also checks that the replicas agree after the race.
 
 A full run is saved in [docs/test_results.txt](docs/test_results.txt).
 
