@@ -20,8 +20,18 @@ All three also answer `GET /health` with `{"status": "ok"}` (used by the Docker 
 | 2  | RPCs for Noobs                                     | distributed systems    |
 | 3  | Xen and the Art of Surviving Undergraduate School  | undergraduate school   |
 | 4  | Cooking for the Impatient Undergrad                | undergraduate school   |
+| 5  | How to finish Project 3 on time                    | course projects        |
+| 6  | Why theory classes are so hard.                    | theory classes         |
+| 7  | Spring in the Pioneer Valley                       | spring break           |
+
+Books 5-7 were added in Lab 2. They are inserted into an existing database on startup if
+they are missing, so volumes created in Lab 1 pick them up without being wiped. Stock and
+price of books that already exist are never overwritten.
 
 ## Catalog service (port 8081)
+
+Environment: `PORT`, `DB_PATH`, and for replicas `REPLICA_ID` (name shown in `/health`),
+`PEER_URL` (the other catalog replica) and `FRONTEND_URL` (where invalidations are sent).
 
 ### `GET /search/<topic>`
 
