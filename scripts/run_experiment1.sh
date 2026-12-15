@@ -21,7 +21,7 @@ run_net() {
   container=$(docker compose ps -q frontend)
   docker cp scripts/benchmark.py "$container":/tmp/benchmark.py
   docker compose exec -T frontend python /tmp/benchmark.py --label "$1" \
-    --frontend http://localhost:8080 --catalog http://catalog:8081 --out /tmp/results "${@:2}"
+    --frontend http://localhost:8080 --catalog http://catalog1:8081 --out /tmp/results "${@:2}"
   mkdir -p docs/results
   docker cp "$container":/tmp/results/. docs/results/
 }
