@@ -1,4 +1,9 @@
-"""Draws the Experiment 1 chart from docs/results/summary_*.csv  ->  docs/results/experiment1_latency.png"""
+"""Draws the Experiment 1 chart from docs/results/summary_*.csv  ->  docs/results/experiment1_latency.png
+
+  python scripts/plot_results.py                 single catalog and order container
+  python scripts/plot_results.py --prefix repl-  the replicated stack (LABEL_PREFIX=repl- when running)
+"""
+import argparse
 import csv
 import os
 
@@ -17,10 +22,13 @@ def load(label):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--prefix", default="")
+    prefix = ap.parse_args().prefix
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
     for ax, view, title in zip(axes, ("net", "host"),
                                ("Client inside the Docker network", "Client on the host (via Docker Desktop)")):
-        off, on = load(f"{view}-no-cache"), load(f"{view}-with-cache")
+        off, on = load(f"{prefix}{view}-no-cache"), load(f"{prefix}{view}-with-cache")
         x = range(len(OPS))
         bars_off = ax.bar([i - 0.2 for i in x], [off[o] for o in OPS], 0.4, label="without cache", color="#b0b7c3")
         bars_on = ax.bar([i + 0.2 for i in x], [on[o] for o in OPS], 0.4, label="with cache", color="#2f6fdb")
@@ -33,7 +41,7 @@ def main():
         ax.set_title(title, fontsize=10)
         ax.legend()
     fig.tight_layout()
-    out = os.path.join(RESULTS, "experiment1_latency.png")
+    out = os.path.join(RESULTS, f"{prefix}experiment1_latency.png")
     fig.savefig(out, dpi=150)
     print("wrote", out)
 

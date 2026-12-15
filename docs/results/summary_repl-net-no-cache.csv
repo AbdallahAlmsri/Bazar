@@ -1,0 +1,4 @@
+label,op,requests,ok,cache_hits,mean_ms,median_ms,p95_ms,min_ms,max_ms
+repl-net-no-cache,info,500,500,0,5.32,4.74,8.57,3.787,11.27
+repl-net-no-cache,search,100,100,0,5.66,5.06,9.18,3.913,12.174
+repl-net-no-cache,buy,50,50,0,89.65,92.03,101.72,56.703,106.067
