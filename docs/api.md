@@ -135,6 +135,28 @@ GET /orders
       "timestamp": "2026-10-31T12:00:00Z"}]
 ```
 
+### Order replication (Lab 2)
+
+Two order replicas each keep a full copy of the order log in their own database, so
+`GET /orders` gives the same answer from either one. They are symmetric: any replica takes
+any purchase. Environment: `REPLICA_ID` (1, 2, ...), `REPLICA_COUNT` (default 1), `PEER_URL`,
+`PEER_TIMEOUT`, `SYNC_INTERVAL`, and `CATALOG_URLS` (comma-separated catalog replicas; a
+purchase keeps both of its catalog calls on the same replica and fails over if it is down).
+
+- **Order ids.** Replica `k` of `N` only creates ids with `id % N == k % N`, so with two
+  replicas one issues 1, 3, 5... and the other 2, 4, 6... and the ids never collide. Ids are
+  unique and increasing, but not consecutive: a replica skips ahead past the ids it received
+  from its peer.
+- **Replication.** After recording an order the replica sends it to its peer and then
+  answers the client. If the peer is down, it pulls what it missed (`GET /internal/orders`,
+  union by `order_id`) every `SYNC_INTERVAL` seconds once it is back. Orders never change,
+  so merging two logs is a plain union.
+
+| Route                              | Meaning                                                              |
+|------------------------------------|----------------------------------------------------------------------|
+| `POST /internal/replicate-order`   | Body is one order (`order_id`, `book_id`, `title`, `price`, `timestamp`). Stored if new; replies `{"stored": true/false}`. Never forwarded onward. |
+| `GET /internal/orders`             | Every order, as in `GET /orders`.                                    |
+
 ## Front-end (port 8080)
 
 The only service clients talk to. It exposes the same routes and forwards each
