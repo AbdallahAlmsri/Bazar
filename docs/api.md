@@ -79,6 +79,32 @@ PUT /update/2   {"price": 55}
 | 404    | unknown book id                                   |
 | 409    | `quantity_delta` would make the stock negative    |
 
+### Catalog replication (Lab 2)
+
+Two catalog replicas keep identical copies of the books, each with its own database file.
+One is the **primary** (`PRIMARY=true`, the default) and the other the **backup**
+(`PRIMARY=false`, with `PEER_URL` pointing at the primary).
+
+- Reads (`/search`, `/info`) are answered by whichever replica receives them.
+- Writes (`/update`) can be sent to either replica. A backup forwards them to the primary
+  and relays its answer (503 if the primary is down), so all writes are ordered by one
+  replica and two buyers can never take the same last copy on different replicas.
+- The primary, for each successful write: asks the front-end to drop the book (before),
+  writes, bumps the book's `version`, pushes the new state to the backup, then asks the
+  front-end to drop the book again (after).
+- Every `SYNC_INTERVAL` seconds (default 5) each replica pulls the other's books and takes
+  any with a higher `version`. A replica that was down catches up by itself.
+
+Internal routes, used only between the replicas:
+
+| Route                            | Meaning                                                                  |
+|----------------------------------|--------------------------------------------------------------------------|
+| `POST /internal/replicate/<id>`  | Body `{"price", "quantity", "version"}`. Applied only if `version` is newer than the stored one; replies `{"applied": true/false}`. Never forwarded onward, so there are no loops. |
+| `GET /internal/state`            | `[{"id", "price", "quantity", "version"}, ...]` for every book.          |
+
+Extra environment variables: `PRIMARY`, `PEER_TIMEOUT` (seconds, default 3),
+`FORWARD_TIMEOUT` (default 10), `SYNC_INTERVAL`. `/health` also shows `replica` and `primary`.
+
 ## Order service (port 8082)
 
 ### `PUT` or `POST /purchase/<id>`
