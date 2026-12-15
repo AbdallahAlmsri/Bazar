@@ -9,8 +9,10 @@ from datetime import datetime, timezone
 import requests
 from flask import Flask, jsonify
 
+from balancer import Balancer, parse_urls
+
 DB_PATH = os.environ.get("DB_PATH", "data/orders.db")
-CATALOG_URL = os.environ.get("CATALOG_URL", "http://localhost:8081").rstrip("/")
+CATALOG_URLS = parse_urls(os.environ.get("CATALOG_URLS") or os.environ.get("CATALOG_URL", "http://localhost:8081"))
 PORT = int(os.environ.get("PORT", 8082))
 HTTP_TIMEOUT = float(os.environ.get("HTTP_TIMEOUT", 10))
 
@@ -20,6 +22,7 @@ log = logging.getLogger("order")
 logging.getLogger("werkzeug").setLevel(logging.WARNING)
 
 app = Flask(__name__)
+catalog = Balancer("catalog", CATALOG_URLS)
 
 
 def get_db():
@@ -41,7 +44,7 @@ def fail(status, message):
 def purchase(item_id):
     try:
         # step 1: ask the catalog whether the book exists and is in stock
-        r = requests.get(f"{CATALOG_URL}/info/{item_id}", timeout=HTTP_TIMEOUT)
+        r, replica = catalog.request("GET", f"/info/{item_id}", timeout=HTTP_TIMEOUT)
         if r.status_code == 404:
             log.info("PURCHASE id=%d -> unknown book", item_id)
             return fail(404, f"no book with id {item_id}")
@@ -52,13 +55,15 @@ def purchase(item_id):
 
         # step 2: take one copy. The catalog's update is atomic, so if another buyer took the
         # last copy since step 1 it answers 409 instead of letting the stock go negative.
-        r = requests.put(f"{CATALOG_URL}/update/{item_id}", json={"quantity_delta": -1}, timeout=HTTP_TIMEOUT)
+        r, _ = catalog.request("PUT", f"/update/{item_id}", prefer=replica, json={"quantity_delta": -1}, timeout=HTTP_TIMEOUT)
         if r.status_code == 409:
             log.info("PURCHASE id=%d -> %r sold out by another buyer", item_id, book["title"])
             return fail(409, f"book {book['title']} is out of stock")
         if r.status_code == 404:
             return fail(404, f"no book with id {item_id}")
-        left = r.json()["quantity"]
+        sold = r.json()
+        left = sold["quantity"]
+        book = {"title": sold["title"], "price": sold["price"]}
     except requests.RequestException as exc:
         log.error("PURCHASE id=%d -> catalog unreachable: %s", item_id, exc)
         return fail(503, "catalog service unavailable")
@@ -101,5 +106,5 @@ def health():
 init_db()
 
 if __name__ == "__main__":
-    log.info("order listening on 0.0.0.0:%d (db=%s, catalog=%s)", PORT, DB_PATH, CATALOG_URL)
+    log.info("order listening on 0.0.0.0:%d (db=%s, catalog=%s)", PORT, DB_PATH, CATALOG_URLS)
     app.run(host="0.0.0.0", port=PORT, threaded=True)
