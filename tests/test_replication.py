@@ -13,8 +13,6 @@ import requests
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 C1, C2 = "http://127.0.0.1:9601", "http://127.0.0.1:9602"
 O1, O2 = "http://127.0.0.1:9611", "http://127.0.0.1:9612"
-C1, C2 = "http://localhost:9601", "http://localhost:9602"
-O1, O2 = "http://localhost:9611", "http://localhost:9612"
 
 
 def wait_until(check, timeout=10):
@@ -55,7 +53,6 @@ class Stack:
     def _up(port):
         try:
             return requests.get(f"http://127.0.0.1:{port}/health", timeout=1).status_code == 200
-            return requests.get(f"http://localhost:{port}/health", timeout=1).status_code == 200
         except requests.RequestException:
             return False
 

@@ -13,6 +13,7 @@ def _never_sent(exc):
     """True if the request provably never reached the replica."""
     if isinstance(exc, requests.ConnectTimeout):
         return True
+    # A failed connection attempt (NewConnectionError) means nothing was sent.
     if isinstance(exc, requests.ConnectionError) and exc.args:
         return isinstance(getattr(exc.args[0], "reason", None), NewConnectionError)
     return False
@@ -33,6 +34,7 @@ class Balancer:
 
     def _start_index(self):
         with self._lock:
+            # Round robin: each request starts at the next replica in turn.
             i = self._next
             self._next = (i + 1) % len(self.urls)
             return i
@@ -46,10 +48,13 @@ class Balancer:
                 resp = requests.request(method, url + path, **kwargs)
             except requests.RequestException as exc:
                 last_exc = exc
+                # Reads can always go to the next replica; a write only if it never reached this one,
+                # so it cannot be applied twice.
                 if method.upper() == "GET" or _never_sent(exc):
                     continue
                 raise
             with self._lock:
                 self.counts[url] += 1
             return resp, url
+        # Every replica failed.
         raise last_exc

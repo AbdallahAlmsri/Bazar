@@ -12,8 +12,6 @@ import requests
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 CAT_A, CAT_B = "http://127.0.0.1:9701", "http://127.0.0.1:9702"
 ORD = "http://127.0.0.1:9703"
-CAT_A, CAT_B = "http://localhost:9701", "http://localhost:9702"
-ORD = "http://localhost:9703"
 
 
 def start(script, port, **env):
@@ -23,7 +21,6 @@ def start(script, port, **env):
     for _ in range(50):
         try:
             requests.get(f"http://127.0.0.1:{port}/health", timeout=1)
-            requests.get(f"http://localhost:{port}/health", timeout=1)
             return proc
         except requests.RequestException:
             time.sleep(0.2)

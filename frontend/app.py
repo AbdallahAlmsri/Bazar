@@ -14,6 +14,7 @@ CATALOG_URLS = parse_urls(os.environ.get("CATALOG_URLS") or os.environ.get("CATA
 ORDER_URLS = parse_urls(os.environ.get("ORDER_URLS") or os.environ.get("ORDER_URL", "http://localhost:8082"))
 PORT = int(os.environ.get("PORT", 8080))
 HTTP_TIMEOUT = float(os.environ.get("HTTP_TIMEOUT", 10))
+# Set CACHE_ENABLED=false to turn the cache off.
 CACHE_ENABLED = os.environ.get("CACHE_ENABLED", "true").lower() not in ("0", "false", "no")
 CACHE_MAX_ITEMS = int(os.environ.get("CACHE_MAX_ITEMS", 128))
 
@@ -32,12 +33,14 @@ cache = LRUCache(CACHE_MAX_ITEMS)
 def forward(balancer, method, path, what, cache_key=None):
     """Relay a back-end's JSON body and status code; 503 if no replica answers.
     With a cache_key, answer from the cache when possible and cache successful replies."""
+    # Only calls that pass a cache_key (search and info) are cached; purchases and orders never are.
     use_cache = cache_key is not None and CACHE_ENABLED
     if use_cache:
         found, body = cache.get(cache_key)
         if found:
             log.info("%s => cache HIT", what)
             return jsonify(body), 200, {"X-Cache": "HIT"}
+        # Taken before the fetch: if the key is invalidated meanwhile, put() refuses this reply.
         ticket = cache.ticket(cache_key)
     try:
         r, replica = balancer.request(method, path, timeout=HTTP_TIMEOUT)
@@ -47,6 +50,7 @@ def forward(balancer, method, path, what, cache_key=None):
             body = {"error": "back-end returned a non-JSON response"}
         log.info("%s -> %s %s%s => HTTP %d%s", what, method, replica, path, r.status_code,
                  " (cache MISS)" if use_cache else "")
+        # Only successful (200) replies are cached.
         if use_cache and r.status_code == 200:
             cache.put(cache_key, body, ticket)
         return jsonify(body), r.status_code, ({"X-Cache": "MISS"} if use_cache else {})
@@ -62,12 +66,14 @@ def health():
 
 @app.get("/search/<path:topic>")
 def search(topic):
+    # Cache key is ("search", lower-cased topic), so differently capitalised topics share an entry.
     return forward(catalog, "GET", f"/search/{quote(topic.strip())}", f"search({topic!r})",
                    cache_key=("search", topic.strip().lower()))
 
 
 @app.get("/info/<int:item_id>")
 def info(item_id):
+    # Cache key is ("info", id): the key that the catalog's DELETE /cache/<id> invalidates.
     return forward(catalog, "GET", f"/info/{item_id}", f"info({item_id})", cache_key=("info", item_id))
 
 
@@ -81,6 +87,7 @@ def orders():
     return forward(order, "GET", "/orders", "orders()")
 
 
+# Server push: the catalog calls this when a book changes, so the cached copy is dropped.
 @app.delete("/cache/<int:item_id>")
 def invalidate(item_id):
     removed = cache.invalidate(("info", item_id))
