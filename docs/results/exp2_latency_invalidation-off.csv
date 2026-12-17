@@ -1,0 +1,6 @@
+metric,n,mean_ms,median_ms,p95_ms,min_ms,max_ms
+"read, cache hit",100,3.39,3.32,3.91,2.92,4.34
+"read, cold miss",100,8.06,8.17,8.97,6.02,9.62
+write on the primary (catalog update),100,34.94,35.5,39.31,20.99,47.68
+one invalidation call (DELETE /cache/<id>),100,3.66,3.59,4.63,1.79,6.49
+purchase through the front-end,100,73.61,76.08,89.08,49.9,95.52

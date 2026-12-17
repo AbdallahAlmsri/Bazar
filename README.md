@@ -1,12 +1,14 @@
 # Bazar.com - multi-tier online book store
 
-Bazar.com is a small online book store with four books, built as three microservices that talk over HTTP/REST and run in separate Docker containers.
+Bazar.com is a small online book store with seven books, built as microservices that talk over HTTP/REST and run in separate Docker containers. The catalog and the order service each run as two replicas behind the front-end, which caches reads.
 
-| Service   | Port | What it does                                              |
-|-----------|------|-----------------------------------------------------------|
-| front-end | 8080 | The only service clients use; forwards to the back-ends   |
-| catalog   | 8081 | Books, stock and prices (SQLite)                          |
-| order     | 8082 | Runs purchases through the catalog, keeps the order log (SQLite) |
+| Container | Host port | What it does                                                          |
+|-----------|-----------|-----------------------------------------------------------------------|
+| frontend  | 8080      | The only service clients use; LRU cache and round-robin load balancer |
+| catalog1  | 8081      | Catalog replica 1, the primary: books, stock, prices (SQLite)         |
+| catalog2  | 8083      | Catalog replica 2, the backup; forwards writes to the primary         |
+| order1    | 8082      | Order replica 1: runs purchases through the catalog, order log (SQLite) |
+| order2    | 8084      | Order replica 2: same, the two logs are kept identical                |
 
 You can search books by topic, see a book's stock and price, and buy a book. A purchase fails if the book is out of stock.
 
@@ -34,8 +36,8 @@ The front-end keeps an LRU cache of `/info` and `/search` answers and spreads re
 
 | Variable          | Default                 | Meaning                                              |
 |-------------------|-------------------------|------------------------------------------------------|
-| `CATALOG_URLS`    | `http://catalog:8081`   | Comma-separated catalog replicas                     |
-| `ORDER_URLS`      | `http://order:8082`     | Comma-separated order replicas                       |
+| `CATALOG_URLS`    | `http://catalog1:8081,http://catalog2:8081` | Comma-separated catalog replicas |
+| `ORDER_URLS`      | `http://order1:8082,http://order2:8082`     | Comma-separated order replicas   |
 | `CACHE_ENABLED`   | `true`                  | `false` turns the cache off (for the experiments)    |
 | `CACHE_MAX_ITEMS` | `128`                   | Cache size; the least recently used entry is evicted |
 
@@ -46,7 +48,7 @@ curl http://localhost:8080/cache/stats                # hits, misses, hit rate, 
 curl -X POST http://localhost:8080/cache/clear        # empty the cache
 ```
 
-Catalog replicas call `DELETE /cache/<id>` on the front-end before they change a book, so a cached entry is never served after a write (see [docs/api.md](docs/api.md)).
+Catalog replicas call `DELETE /cache/<id>` on the front-end before they change a book (and again after the write), so a cached entry is not served after a write. How the replicas stay in sync, and how order ids are kept unique, is described in [docs/api.md](docs/api.md).
 
 `docker compose down -v` stops everything and wipes the databases (the catalog re-seeds the four books on the next start).
 
@@ -70,7 +72,10 @@ The load balancer, the cache and the cache consistency checks start their own pr
 
 ```
 python -m unittest tests.test_balancer tests.test_cache_unit tests.test_cache_consistency -v
+python -m unittest tests.test_catalog_invalidation tests.test_order_failover tests.test_replication -v
 ```
+
+`tests.test_replication` runs two catalog and two order replicas itself and checks sync, catch-up after a restart, failover and the last-copy race across replicas. `tests.test_concurrency` (needs `docker compose up`) also checks that the replicas agree after the race.
 
 A full run is saved in [docs/test_results.txt](docs/test_results.txt).
 

@@ -1,0 +1,71 @@
+test_all_down_raises (tests.test_balancer.Failover.test_all_down_raises) ... ok
+test_read_retried_after_any_network_error (tests.test_balancer.Failover.test_read_retried_after_any_network_error) ... ok
+test_read_skips_dead_replica (tests.test_balancer.Failover.test_read_skips_dead_replica) ... ok
+test_write_not_retried_when_it_may_have_been_applied (tests.test_balancer.Failover.test_write_not_retried_when_it_may_have_been_applied) ... ok
+test_write_retried_when_request_never_sent (tests.test_balancer.Failover.test_write_retried_when_request_never_sent) ... ok
+test_parse (tests.test_balancer.ParseUrls.test_parse) ... ok
+test_alternates_between_replicas (tests.test_balancer.RoundRobin.test_alternates_between_replicas) ... ok
+test_needs_at_least_one_url (tests.test_balancer.RoundRobin.test_needs_at_least_one_url) ... ok
+test_clear (tests.test_cache_unit.Basics.test_clear) ... ok
+test_invalidate_removes_entry (tests.test_cache_unit.Basics.test_invalidate_removes_entry) ... ok
+test_miss_then_hit (tests.test_cache_unit.Basics.test_miss_then_hit) ... ok
+test_least_recently_used_is_evicted (tests.test_cache_unit.Eviction.test_least_recently_used_is_evicted) ... ok
+test_limit_must_be_positive (tests.test_cache_unit.Eviction.test_limit_must_be_positive) ... ok
+test_size_never_exceeds_limit (tests.test_cache_unit.Eviction.test_size_never_exceeds_limit) ... ok
+test_clear_also_rejects_pending_fetches (tests.test_cache_unit.StaleReadProtection.test_clear_also_rejects_pending_fetches) ... ok
+test_value_fetched_after_an_invalidation_is_stored (tests.test_cache_unit.StaleReadProtection.test_value_fetched_after_an_invalidation_is_stored) ... ok
+test_value_fetched_before_an_invalidation_is_not_stored (tests.test_cache_unit.StaleReadProtection.test_value_fetched_before_an_invalidation_is_not_stored) ... ok
+test_parallel_use_keeps_the_limit (tests.test_cache_unit.Threads.test_parallel_use_keeps_the_limit) ... ok
+test_least_recently_used_book_is_evicted (tests.test_cache_consistency.CacheConsistency.test_least_recently_used_book_is_evicted) ... ok
+test_price_change_is_visible_on_the_next_read (tests.test_cache_consistency.CacheConsistency.test_price_change_is_visible_on_the_next_read) ... ok
+test_read_in_flight_during_a_write_does_not_cache_the_old_value (tests.test_cache_consistency.CacheConsistency.test_read_in_flight_during_a_write_does_not_cache_the_old_value) ... ok
+test_repeated_read_is_served_from_cache (tests.test_cache_consistency.CacheConsistency.test_repeated_read_is_served_from_cache) ... ok
+test_search_results_are_cached (tests.test_cache_consistency.CacheConsistency.test_search_results_are_cached) ... ok
+test_stock_change_is_visible_on_the_next_read (tests.test_cache_consistency.CacheConsistency.test_stock_change_is_visible_on_the_next_read) ... ok
+test_update_of_one_book_keeps_other_books_cached (tests.test_cache_consistency.CacheConsistency.test_update_of_one_book_keeps_other_books_cached) ... ok
+test_invalidates_before_and_after_the_write (tests.test_catalog_invalidation.CatalogInvalidation.test_invalidates_before_and_after_the_write) ... ok
+test_price_change_is_invalidated_too (tests.test_catalog_invalidation.CatalogInvalidation.test_price_change_is_invalidated_too) ... ok
+test_reads_do_not_invalidate (tests.test_catalog_invalidation.CatalogInvalidation.test_reads_do_not_invalidate) ... ok
+test_rejected_update_changes_nothing (tests.test_catalog_invalidation.CatalogInvalidation.test_rejected_update_changes_nothing) ... ok
+test_no_front_end_configured (tests.test_catalog_invalidation.FrontendUnavailable.test_no_front_end_configured) ... ok
+test_write_still_succeeds_when_the_front_end_is_down (tests.test_catalog_invalidation.FrontendUnavailable.test_write_still_succeeds_when_the_front_end_is_down) ... ok
+test_503_when_every_replica_is_down (tests.test_order_failover.OrderFailover.test_503_when_every_replica_is_down) ... ok
+test_purchase_works_with_one_replica_down (tests.test_order_failover.OrderFailover.test_purchase_works_with_one_replica_down) ... ok
+test_purchases_are_spread_over_both_replicas (tests.test_order_failover.OrderFailover.test_purchases_are_spread_over_both_replicas) ... ok
+test_backup_catches_up_after_a_restart (tests.test_replication.CatalogFailures.test_backup_catches_up_after_a_restart) ... ok
+test_backup_reads_but_cannot_write_when_the_primary_is_down (tests.test_replication.CatalogFailures.test_backup_reads_but_cannot_write_when_the_primary_is_down) ... ok
+test_primary_keeps_writing_when_the_backup_is_down (tests.test_replication.CatalogFailures.test_primary_keeps_writing_when_the_backup_is_down) ... ok
+test_an_older_version_is_ignored (tests.test_replication.CatalogReplication.test_an_older_version_is_ignored) ... ok
+test_health_shows_the_roles (tests.test_replication.CatalogReplication.test_health_shows_the_roles) ... ok
+test_last_copy_is_sold_once_even_when_buyers_use_both_replicas (tests.test_replication.CatalogReplication.test_last_copy_is_sold_once_even_when_buyers_use_both_replicas) ... ok
+test_rejected_write_on_the_backup_is_relayed (tests.test_replication.CatalogReplication.test_rejected_write_on_the_backup_is_relayed) ... ok
+test_replicate_rejects_bad_requests (tests.test_replication.CatalogReplication.test_replicate_rejects_bad_requests) ... ok
+test_write_on_the_backup_is_forwarded_to_the_primary (tests.test_replication.CatalogReplication.test_write_on_the_backup_is_forwarded_to_the_primary) ... ok
+test_write_on_the_primary_reaches_the_backup (tests.test_replication.CatalogReplication.test_write_on_the_primary_reaches_the_backup) ... ok
+test_concurrent_purchases_on_both_replicas_get_unique_ids_and_one_shared_log (tests.test_replication.OrderReplication.test_concurrent_purchases_on_both_replicas_get_unique_ids_and_one_shared_log) ... ok
+test_order_replica_catches_up_after_a_restart (tests.test_replication.OrderReplication.test_order_replica_catches_up_after_a_restart) ... ok
+test_purchase_still_works_when_the_other_order_replica_is_down (tests.test_replication.OrderReplication.test_purchase_still_works_when_the_other_order_replica_is_down) ... ok
+test_purchases_work_with_the_catalog_backup_down (tests.test_replication.OrderReplication.test_purchases_work_with_the_catalog_backup_down) ... ok
+test_bad_body_is_400 (tests.test_catalog_frontend.CatalogUpdate.test_bad_body_is_400) ... ok
+test_cannot_go_negative (tests.test_catalog_frontend.CatalogUpdate.test_cannot_go_negative) ... ok
+test_price_update (tests.test_catalog_frontend.CatalogUpdate.test_price_update) ... ok
+test_stock_change (tests.test_catalog_frontend.CatalogUpdate.test_stock_change) ... ok
+test_unknown_item_is_404 (tests.test_catalog_frontend.CatalogUpdate.test_unknown_item_is_404) ... ok
+test_info_returns_503 (tests.test_catalog_frontend.FrontendWhenBackendsAreDown.test_info_returns_503) ... ok
+test_purchase_returns_503 (tests.test_catalog_frontend.FrontendWhenBackendsAreDown.test_purchase_returns_503) ... ok
+test_search_returns_503 (tests.test_catalog_frontend.FrontendWhenBackendsAreDown.test_search_returns_503) ... ok
+test_info (tests.test_catalog_frontend.SearchAndInfo.test_info) ... ok
+test_info_unknown_is_404 (tests.test_catalog_frontend.SearchAndInfo.test_info_unknown_is_404) ... ok
+test_search_distributed_systems (tests.test_catalog_frontend.SearchAndInfo.test_search_distributed_systems) ... ok
+test_search_is_case_insensitive (tests.test_catalog_frontend.SearchAndInfo.test_search_is_case_insensitive) ... ok
+test_search_unknown_topic_is_empty (tests.test_catalog_frontend.SearchAndInfo.test_search_unknown_topic_is_empty) ... ok
+test_20_clients_race_for_5_copies (tests.test_concurrency.Concurrency.test_20_clients_race_for_5_copies) ... ok
+test_replicas_agree_after_the_race (tests.test_concurrency.Concurrency.test_replicas_agree_after_the_race)
+With both catalog and order replicas running (docker compose): after the same race, ... ok
+
+----------------------------------------------------------------------
+Ran 63 tests in 144.146s
+
+OK
+
+  20 clients: 5 bought, 15 got out of stock

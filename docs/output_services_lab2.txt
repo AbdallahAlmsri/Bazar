@@ -1,0 +1,79 @@
+order2-1    | 09:06:31 [order] order replica 2 of 2 listening on 0.0.0.0:8082 (db=/app/data/orders.db, catalog=['http://catalog1:8081', 'http://catalog2:8081'], peer=http://order1:8082)
+order2-1    |  * Serving Flask app 'app'
+order2-1    |  * Debug mode: off
+order2-1    | 09:07:27 [order] REPLICATE order 1 -> stored
+order2-1    | bought book RPCs for Noobs
+order2-1    | 09:07:27 [order] PURCHASE id=2 -> order 2, 0 left
+order1-1    | 09:06:31 [order] order replica 1 of 2 listening on 0.0.0.0:8082 (db=/app/data/orders.db, catalog=['http://catalog1:8081', 'http://catalog2:8081'], peer=http://order2:8082)
+order1-1    |  * Serving Flask app 'app'
+order1-1    |  * Debug mode: off
+order1-1    | bought book RPCs for Noobs
+catalog2-1  | 09:06:25 [catalog] seeded 7 missing book(s)
+catalog1-1  | 09:06:25 [catalog] seeded 7 missing book(s)
+catalog1-1  | 09:06:25 [catalog] catalog replica 1 (primary) listening on 0.0.0.0:8081 (db=/app/data/catalog.db, peer=http://catalog2:8081, front-end=http://frontend:8080)
+order1-1    | 09:07:27 [order] PURCHASE id=2 -> order 1, 1 left
+frontend-1  | 09:06:36 [frontend] front-end listening on 0.0.0.0:8080 (catalog=['http://catalog1:8081', 'http://catalog2:8081'], order=['http://order1:8082', 'http://order2:8082'], cache=on, max 128)
+catalog2-1  | 09:06:26 [catalog] catalog replica 2 (backup) listening on 0.0.0.0:8081 (db=/app/data/catalog.db, peer=http://catalog1:8081, front-end=http://frontend:8080)
+catalog1-1  |  * Serving Flask app 'app'
+order2-1    | bought book RPCs for Noobs
+order2-1    | 09:07:27 [order] PURCHASE id=2 -> order 4, 4 left
+order2-1    | 09:07:27 [order] ORDERS -> 3 order(s)
+frontend-1  |  * Serving Flask app 'app'
+frontend-1  |  * Debug mode: off
+frontend-1  | 09:07:26 [frontend] search('distributed systems') -> GET http://catalog1:8081/search/distributed%20systems => HTTP 200 (cache MISS)
+catalog1-1  |  * Debug mode: off
+catalog1-1  | 09:07:26 [catalog] QUERY-BY-SUBJECT topic='distributed systems' -> 2 match(es)
+catalog1-1  | 09:07:26 [catalog]     1  How to get a good grade in DOS in 40 minutes a day
+catalog1-1  | 09:07:26 [catalog]     2  RPCs for Noobs
+catalog1-1  | 09:07:27 [catalog] QUERY-BY-SUBJECT topic='cooking' -> 0 match(es)
+catalog2-1  |  * Serving Flask app 'app'
+catalog2-1  |  * Debug mode: off
+catalog2-1  | 09:07:27 [catalog] QUERY-BY-SUBJECT topic='undergraduate school' -> 2 match(es)
+catalog2-1  | 09:07:27 [catalog]     3  Xen and the Art of Surviving Undergraduate School
+catalog2-1  | 09:07:27 [catalog]     4  Cooking for the Impatient Undergrad
+catalog2-1  | 09:07:27 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=5 price=50.0
+catalog2-1  | 09:07:27 [catalog] REPLICATE id=2 version=1 -> applied
+order1-1    | 09:07:27 [order] REPLICATE order 2 -> stored
+order1-1    | 09:07:27 [order] PURCHASE id=2 -> 'RPCs for Noobs' out of stock
+catalog1-1  | 09:07:27 [catalog] UPDATE id=2 -> quantity=2 price=50.0
+frontend-1  | 09:07:27 [frontend] search('undergraduate school') -> GET http://catalog2:8081/search/undergraduate%20school => HTTP 200 (cache MISS)
+frontend-1  | 09:07:27 [frontend] search('cooking') -> GET http://catalog1:8081/search/cooking => HTTP 200 (cache MISS)
+order1-1    | 09:07:27 [order] REPLICATE order 4 -> stored
+order1-1    | 09:07:27 [order] PURCHASE id=99 -> unknown book
+catalog1-1  | 09:07:27 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=2 price=50.0
+catalog1-1  | 09:07:27 [catalog] UPDATE id=2 -> quantity=1 price=50.0
+catalog1-1  | 09:07:27 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=1 price=50.0
+catalog1-1  | 09:07:27 [catalog] UPDATE id=2 -> quantity=0 price=50.0
+catalog1-1  | 09:07:27 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=0 price=50.0
+catalog2-1  | 09:07:27 [catalog] REPLICATE id=2 version=2 -> applied
+catalog2-1  | 09:07:27 [catalog] REPLICATE id=2 version=3 -> applied
+frontend-1  | 09:07:27 [frontend] info(2) -> GET http://catalog2:8081/info/2 => HTTP 200 (cache MISS)
+catalog2-1  | 09:07:27 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=0 price=50.0
+catalog1-1  | 09:07:27 [catalog] UPDATE id=2 -> quantity=5 price=50.0
+catalog1-1  | 09:07:27 [catalog] UPDATE id=2 -> quantity=4 price=50.0
+catalog1-1  | 09:07:27 [catalog] QUERY-BY-ITEM id=99 -> not found
+catalog1-1  | 09:07:27 [catalog] UPDATE id=2 delta=-1000 REJECTED (would make stock negative)
+frontend-1  | 09:07:27 [frontend] info(2) => cache HIT
+catalog2-1  | 09:07:27 [catalog] REPLICATE id=2 version=4 -> applied
+catalog2-1  | 09:07:27 [catalog] QUERY-BY-ITEM id=2 -> 'RPCs for Noobs' quantity=5 price=50.0
+catalog2-1  | 09:07:27 [catalog] REPLICATE id=2 version=5 -> applied
+catalog2-1  | 09:07:27 [catalog] QUERY-BY-ITEM id=99 -> not found
+frontend-1  | 09:07:27 [frontend] invalidate(2) => removed
+frontend-1  | 09:07:27 [frontend] invalidate(2) => was not cached
+frontend-1  | 09:07:27 [frontend] invalidate(2) => was not cached
+frontend-1  | 09:07:27 [frontend] invalidate(2) => was not cached
+frontend-1  | 09:07:27 [frontend] purchase(2) -> PUT http://order1:8082/purchase/2 => HTTP 200
+frontend-1  | 09:07:27 [frontend] invalidate(2) => was not cached
+frontend-1  | 09:07:27 [frontend] invalidate(2) => was not cached
+frontend-1  | 09:07:27 [frontend] purchase(2) -> PUT http://order2:8082/purchase/2 => HTTP 200
+frontend-1  | 09:07:27 [frontend] purchase(2) -> PUT http://order1:8082/purchase/2 => HTTP 409
+frontend-1  | 09:07:27 [frontend] info(2) -> GET http://catalog1:8081/info/2 => HTTP 200 (cache MISS)
+frontend-1  | 09:07:27 [frontend] invalidate(2) => removed
+frontend-1  | 09:07:27 [frontend] invalidate(2) => was not cached
+frontend-1  | 09:07:27 [frontend] invalidate(2) => was not cached
+frontend-1  | 09:07:27 [frontend] invalidate(2) => was not cached
+frontend-1  | 09:07:27 [frontend] purchase(2) -> PUT http://order2:8082/purchase/2 => HTTP 200
+frontend-1  | 09:07:27 [frontend] purchase(99) -> PUT http://order1:8082/purchase/99 => HTTP 404
+frontend-1  | 09:07:27 [frontend] info(99) -> GET http://catalog2:8081/info/99 => HTTP 404 (cache MISS)
+frontend-1  | 09:07:27 [frontend] invalidate(2) => was not cached
+frontend-1  | 09:07:27 [frontend] orders() -> GET http://order2:8082/orders => HTTP 200

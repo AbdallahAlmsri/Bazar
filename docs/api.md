@@ -20,8 +20,18 @@ All three also answer `GET /health` with `{"status": "ok"}` (used by the Docker 
 | 2  | RPCs for Noobs                                     | distributed systems    |
 | 3  | Xen and the Art of Surviving Undergraduate School  | undergraduate school   |
 | 4  | Cooking for the Impatient Undergrad                | undergraduate school   |
+| 5  | How to finish Project 3 on time                    | course projects        |
+| 6  | Why theory classes are so hard.                    | theory classes         |
+| 7  | Spring in the Pioneer Valley                       | spring break           |
+
+Books 5-7 were added in Lab 2. They are inserted into an existing database on startup if
+they are missing, so volumes created in Lab 1 pick them up without being wiped. Stock and
+price of books that already exist are never overwritten.
 
 ## Catalog service (port 8081)
+
+Environment: `PORT`, `DB_PATH`, and for replicas `REPLICA_ID` (name shown in `/health`),
+`PEER_URL` (the other catalog replica) and `FRONTEND_URL` (where invalidations are sent).
 
 ### `GET /search/<topic>`
 
@@ -69,6 +79,32 @@ PUT /update/2   {"price": 55}
 | 404    | unknown book id                                   |
 | 409    | `quantity_delta` would make the stock negative    |
 
+### Catalog replication (Lab 2)
+
+Two catalog replicas keep identical copies of the books, each with its own database file.
+One is the **primary** (`PRIMARY=true`, the default) and the other the **backup**
+(`PRIMARY=false`, with `PEER_URL` pointing at the primary).
+
+- Reads (`/search`, `/info`) are answered by whichever replica receives them.
+- Writes (`/update`) can be sent to either replica. A backup forwards them to the primary
+  and relays its answer (503 if the primary is down), so all writes are ordered by one
+  replica and two buyers can never take the same last copy on different replicas.
+- The primary, for each successful write: asks the front-end to drop the book (before),
+  writes, bumps the book's `version`, pushes the new state to the backup, then asks the
+  front-end to drop the book again (after).
+- Every `SYNC_INTERVAL` seconds (default 5) each replica pulls the other's books and takes
+  any with a higher `version`. A replica that was down catches up by itself.
+
+Internal routes, used only between the replicas:
+
+| Route                            | Meaning                                                                  |
+|----------------------------------|--------------------------------------------------------------------------|
+| `POST /internal/replicate/<id>`  | Body `{"price", "quantity", "version"}`. Applied only if `version` is newer than the stored one; replies `{"applied": true/false}`. Never forwarded onward, so there are no loops. |
+| `GET /internal/state`            | `[{"id", "price", "quantity", "version"}, ...]` for every book.          |
+
+Extra environment variables: `PRIMARY`, `PEER_TIMEOUT` (seconds, default 3),
+`FORWARD_TIMEOUT` (default 10), `SYNC_INTERVAL`. `/health` also shows `replica` and `primary`.
+
 ## Order service (port 8082)
 
 ### `PUT` or `POST /purchase/<id>`
@@ -98,6 +134,28 @@ GET /orders
 200 [{"order_id": 1, "book_id": 2, "title": "RPCs for Noobs", "price": 50.0,
       "timestamp": "2026-10-31T12:00:00Z"}]
 ```
+
+### Order replication (Lab 2)
+
+Two order replicas each keep a full copy of the order log in their own database, so
+`GET /orders` gives the same answer from either one. They are symmetric: any replica takes
+any purchase. Environment: `REPLICA_ID` (1, 2, ...), `REPLICA_COUNT` (default 1), `PEER_URL`,
+`PEER_TIMEOUT`, `SYNC_INTERVAL`, and `CATALOG_URLS` (comma-separated catalog replicas; a
+purchase keeps both of its catalog calls on the same replica and fails over if it is down).
+
+- **Order ids.** Replica `k` of `N` only creates ids with `id % N == k % N`, so with two
+  replicas one issues 1, 3, 5... and the other 2, 4, 6... and the ids never collide. Ids are
+  unique and increasing, but not consecutive: a replica skips ahead past the ids it received
+  from its peer.
+- **Replication.** After recording an order the replica sends it to its peer and then
+  answers the client. If the peer is down, it pulls what it missed (`GET /internal/orders`,
+  union by `order_id`) every `SYNC_INTERVAL` seconds once it is back. Orders never change,
+  so merging two logs is a plain union.
+
+| Route                              | Meaning                                                              |
+|------------------------------------|----------------------------------------------------------------------|
+| `POST /internal/replicate-order`   | Body is one order (`order_id`, `book_id`, `title`, `price`, `timestamp`). Stored if new; replies `{"stored": true/false}`. Never forwarded onward. |
+| `GET /internal/orders`             | Every order, as in `GET /orders`.                                    |
 
 ## Front-end (port 8080)
 

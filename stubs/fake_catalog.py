@@ -18,6 +18,9 @@ SEED_BOOKS = [
     (2, "RPCs for Noobs", "distributed systems", 5, 50.0),
     (3, "Xen and the Art of Surviving Undergraduate School", "undergraduate school", 8, 30.0),
     (4, "Cooking for the Impatient Undergrad", "undergraduate school", 12, 25.0),
+    (5, "How to finish Project 3 on time", "course projects", 10, 35.0),
+    (6, "Why theory classes are so hard.", "theory classes", 10, 28.0),
+    (7, "Spring in the Pioneer Valley", "spring break", 10, 45.0),
 ]
 
 logging.basicConfig(stream=sys.stdout, level=logging.INFO,

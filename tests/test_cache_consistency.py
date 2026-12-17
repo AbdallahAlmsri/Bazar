@@ -10,11 +10,11 @@ import unittest
 import requests
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-CAT = "http://localhost:9091"
-FE = "http://localhost:9090"
-SLOW_CAT = "http://localhost:9093"
-SLOW_FE = "http://localhost:9092"
-SMALL_FE = "http://localhost:9094"
+CAT = "http://127.0.0.1:9091"
+FE = "http://127.0.0.1:9090"
+SLOW_CAT = "http://127.0.0.1:9093"
+SLOW_FE = "http://127.0.0.1:9092"
+SMALL_FE = "http://127.0.0.1:9094"
 
 
 def start(script, port, **env):
@@ -23,7 +23,7 @@ def start(script, port, **env):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(50):
         try:
-            requests.get(f"http://localhost:{port}/health", timeout=1)
+            requests.get(f"http://127.0.0.1:{port}/health", timeout=1)
             return proc
         except requests.RequestException:
             time.sleep(0.2)
@@ -46,10 +46,10 @@ class CacheConsistency(unittest.TestCase):
     def setUpClass(cls):
         cls.procs = [
             start("stubs/fake_catalog.py", 9091, FRONTEND_URL=FE),
-            start("frontend/app.py", 9090, CATALOG_URL=CAT, ORDER_URL="http://localhost:9999"),
+            start("frontend/app.py", 9090, CATALOG_URL=CAT, ORDER_URL="http://127.0.0.1:9999"),
             start("stubs/fake_catalog.py", 9093, FRONTEND_URL=SLOW_FE, INFO_DELAY="1"),
-            start("frontend/app.py", 9092, CATALOG_URL=SLOW_CAT, ORDER_URL="http://localhost:9999"),
-            start("frontend/app.py", 9094, CATALOG_URL=CAT, ORDER_URL="http://localhost:9999",
+            start("frontend/app.py", 9092, CATALOG_URL=SLOW_CAT, ORDER_URL="http://127.0.0.1:9999"),
+            start("frontend/app.py", 9094, CATALOG_URL=CAT, ORDER_URL="http://127.0.0.1:9999",
                   CACHE_MAX_ITEMS="2"),
         ]
 
@@ -57,6 +57,7 @@ class CacheConsistency(unittest.TestCase):
     def tearDownClass(cls):
         for p in cls.procs:
             p.kill()
+            p.wait()
 
     def setUp(self):
         for fe in (FE, SLOW_FE, SMALL_FE):
