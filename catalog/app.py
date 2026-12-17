@@ -16,6 +16,7 @@ REPLICA_ID = os.environ.get("REPLICA_ID", "1")
 PEER_URL = os.environ.get("PEER_URL", "").rstrip("/")
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "").rstrip("/")
 INVALIDATE_TIMEOUT = float(os.environ.get("INVALIDATE_TIMEOUT", 2))
+# PRIMARY=false makes this replica a backup that forwards its writes to the primary.
 PRIMARY = os.environ.get("PRIMARY", "true").lower() not in ("0", "false", "no")
 PEER_TIMEOUT = float(os.environ.get("PEER_TIMEOUT", 3))
 FORWARD_TIMEOUT = float(os.environ.get("FORWARD_TIMEOUT", 10))
@@ -81,6 +82,7 @@ def replicate_to_peer(row):
     if not PEER_URL:
         return
     payload = {"price": row["price"], "quantity": row["quantity"], "version": row["version"]}
+    # One retry, then give up; reconcile_once repairs any gap later.
     for attempt in (1, 2):
         try:
             r = requests.post(f"{PEER_URL}/internal/replicate/{row['id']}", json=payload, timeout=PEER_TIMEOUT)
@@ -93,6 +95,7 @@ def replicate_to_peer(row):
 
 def apply_state(conn, item_id, price, quantity, version):
     """Copy a state received from the peer, only if it is newer than ours. Returns True if applied."""
+    # "version < ?" applies the state only if it is newer, so old or repeated pushes are ignored.
     cur = conn.execute("UPDATE books SET price = ?, quantity = ?, version = ? WHERE id = ? AND version < ?",
                        (price, quantity, version, item_id, version))
     return cur.rowcount == 1
@@ -108,6 +111,7 @@ def reconcile_once():
             mine = conn.execute("SELECT version FROM books WHERE id = ?", (b["id"],)).fetchone()
         if mine is None or mine["version"] >= b["version"]:
             continue
+        # Drop the cached copy before taking the newer state.
         invalidate_frontend(b["id"], "sync")
         with closing(get_db()) as conn, conn:
             applied += apply_state(conn, b["id"], b["price"], b["quantity"], b["version"])
@@ -116,6 +120,7 @@ def reconcile_once():
 
 
 def reconcile_loop():
+    # Periodic pull from the peer: repairs anything a missed push or a downtime left behind.
     while True:
         try:
             reconcile_once()
@@ -160,11 +165,16 @@ def update(item_id):
             or isinstance(delta, bool) or not isinstance(delta, int):
         return jsonify({"error": "'price' must be a number >= 0, 'quantity_delta' an integer"}), 400
 
+    # Backups never write: the primary orders all writes.
     if not PRIMARY:
         return forward_to_primary(item_id, body)
 
+    # Write order: invalidate (before) -> write and bump version -> push to peer ->
+    # invalidate (after) -> answer.
     invalidate_frontend(item_id, "before")
     with closing(get_db()) as conn, conn:
+        # One atomic statement: the stock check and the write cannot be split by another request;
+        # version + 1 marks the new state for replication.
         cur = conn.execute(
             "UPDATE books SET price = COALESCE(?, price), quantity = quantity + ?, version = version + 1 "
             "WHERE id = ? AND quantity + ? >= 0", (price, delta, item_id, delta))
@@ -175,6 +185,7 @@ def update(item_id):
             log.info("UPDATE id=%d delta=%d REJECTED (would make stock negative)", item_id, delta)
             return jsonify({"error": "insufficient stock"}), 409
         row = conn.execute("SELECT * FROM books WHERE id = ?", (item_id,)).fetchone()
+    # Push to the peer, then invalidate again to catch a read that cached the old value meanwhile.
     replicate_to_peer(row)
     invalidate_frontend(item_id, "after")
     data = row_to_dict(row)
@@ -189,6 +200,7 @@ def replicate(item_id):
     with closing(get_db()) as conn, conn:
         if conn.execute("SELECT 1 FROM books WHERE id = ?", (item_id,)).fetchone() is None:
             return jsonify({"error": f"no book with id {item_id}"}), 404
+        # Applied only if the pushed version is newer than ours.
         applied = apply_state(conn, item_id, body["price"], body["quantity"], body["version"])
     log.info("REPLICATE id=%d version=%s -> %s", item_id, body["version"], "applied" if applied else "already up to date")
     return jsonify({"applied": applied})
@@ -211,8 +223,10 @@ def init_db():
                             quantity INTEGER NOT NULL CHECK (quantity >= 0),
                             price REAL NOT NULL CHECK (price >= 0),
                             version INTEGER NOT NULL DEFAULT 0)""")
+        # Upgrade a database created before the version column existed.
         if "version" not in [c["name"] for c in conn.execute("PRAGMA table_info(books)")]:
             conn.execute("ALTER TABLE books ADD COLUMN version INTEGER NOT NULL DEFAULT 0")
+        # Seed only the books that are missing; existing stock is kept.
         added = conn.executemany("INSERT OR IGNORE INTO books (id, title, topic, quantity, price) VALUES (?,?,?,?,?)",
                                  SEED_BOOKS).rowcount
         if added:
@@ -229,6 +243,7 @@ init_db()
 if __name__ == "__main__":
     log.info("catalog replica %s (%s) listening on 0.0.0.0:%d (db=%s, peer=%s, front-end=%s)",
              REPLICA_ID, "primary" if PRIMARY else "backup", PORT, DB_PATH, PEER_URL or "none", FRONTEND_URL or "none")
+    # Background thread keeps the two replicas in sync.
     if PEER_URL:
         threading.Thread(target=reconcile_loop, daemon=True).start()
     app.run(host="0.0.0.0", port=PORT, threaded=True)

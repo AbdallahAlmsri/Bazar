@@ -14,7 +14,6 @@ import requests
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 CAT = "http://127.0.0.1:9401"
-CAT = "http://localhost:9401"
 FE_PORT = 9402
 
 
@@ -42,7 +41,6 @@ def start_catalog(port, db, **env):
     for _ in range(50):
         try:
             requests.get(f"http://127.0.0.1:{port}/health", timeout=1)
-            requests.get(f"http://localhost:{port}/health", timeout=1)
             return proc
         except requests.RequestException:
             time.sleep(0.2)
@@ -58,10 +56,6 @@ class CatalogInvalidation(unittest.TestCase):
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.catalog = start_catalog(9401, os.path.join(cls.tmp.name, "c.db"),
                                     FRONTEND_URL=f"http://127.0.0.1:{FE_PORT}")
-        cls.server = ThreadingHTTPServer(("localhost", FE_PORT), FakeFrontend)
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.catalog = start_catalog(9401, os.path.join(cls.tmp.name, "c.db"),
-                                    FRONTEND_URL=f"http://localhost:{FE_PORT}")
 
     @classmethod
     def tearDownClass(cls):
@@ -69,7 +63,6 @@ class CatalogInvalidation(unittest.TestCase):
         cls.catalog.wait()
         cls.server.shutdown()
         cls.server.server_close()
-        cls.server.shutdown()
         cls.tmp.cleanup()
 
     def setUp(self):
@@ -111,10 +104,6 @@ class FrontendUnavailable(unittest.TestCase):
                                  INVALIDATE_TIMEOUT="1")
             try:
                 r = requests.put("http://127.0.0.1:9403/update/1", json={"quantity_delta": -1}, timeout=10)
-            proc = start_catalog(9403, os.path.join(tmp, "c.db"), FRONTEND_URL="http://localhost:9",
-                                 INVALIDATE_TIMEOUT="1")
-            try:
-                r = requests.put("http://localhost:9403/update/1", json={"quantity_delta": -1}, timeout=10)
                 self.assertEqual(r.status_code, 200)
                 self.assertEqual(r.json()["quantity"], 9)
             finally:
@@ -130,10 +119,6 @@ class FrontendUnavailable(unittest.TestCase):
             finally:
                 proc.kill()
                 proc.wait()
-                r = requests.put("http://localhost:9404/update/1", json={"quantity_delta": -1}, timeout=5)
-                self.assertEqual(r.status_code, 200)
-            finally:
-                proc.kill()
 
 
 if __name__ == "__main__":
