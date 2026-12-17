@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import requests
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
+CAT = "http://127.0.0.1:9401"
 CAT = "http://localhost:9401"
 FE_PORT = 9402
 
@@ -40,6 +41,7 @@ def start_catalog(port, db, **env):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(50):
         try:
+            requests.get(f"http://127.0.0.1:{port}/health", timeout=1)
             requests.get(f"http://localhost:{port}/health", timeout=1)
             return proc
         except requests.RequestException:
@@ -52,6 +54,10 @@ class CatalogInvalidation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
+        cls.server = ThreadingHTTPServer(("127.0.0.1", FE_PORT), FakeFrontend)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.catalog = start_catalog(9401, os.path.join(cls.tmp.name, "c.db"),
+                                    FRONTEND_URL=f"http://127.0.0.1:{FE_PORT}")
         cls.server = ThreadingHTTPServer(("localhost", FE_PORT), FakeFrontend)
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.catalog = start_catalog(9401, os.path.join(cls.tmp.name, "c.db"),
@@ -60,6 +66,9 @@ class CatalogInvalidation(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.catalog.kill()
+        cls.catalog.wait()
+        cls.server.shutdown()
+        cls.server.server_close()
         cls.server.shutdown()
         cls.tmp.cleanup()
 
@@ -98,6 +107,10 @@ class CatalogInvalidation(unittest.TestCase):
 class FrontendUnavailable(unittest.TestCase):
     def test_write_still_succeeds_when_the_front_end_is_down(self):
         with tempfile.TemporaryDirectory() as tmp:
+            proc = start_catalog(9403, os.path.join(tmp, "c.db"), FRONTEND_URL="http://127.0.0.1:9",
+                                 INVALIDATE_TIMEOUT="1")
+            try:
+                r = requests.put("http://127.0.0.1:9403/update/1", json={"quantity_delta": -1}, timeout=10)
             proc = start_catalog(9403, os.path.join(tmp, "c.db"), FRONTEND_URL="http://localhost:9",
                                  INVALIDATE_TIMEOUT="1")
             try:
@@ -106,11 +119,17 @@ class FrontendUnavailable(unittest.TestCase):
                 self.assertEqual(r.json()["quantity"], 9)
             finally:
                 proc.kill()
+                proc.wait()
 
     def test_no_front_end_configured(self):
         with tempfile.TemporaryDirectory() as tmp:
             proc = start_catalog(9404, os.path.join(tmp, "c.db"))
             try:
+                r = requests.put("http://127.0.0.1:9404/update/1", json={"quantity_delta": -1}, timeout=5)
+                self.assertEqual(r.status_code, 200)
+            finally:
+                proc.kill()
+                proc.wait()
                 r = requests.put("http://localhost:9404/update/1", json={"quantity_delta": -1}, timeout=5)
                 self.assertEqual(r.status_code, 200)
             finally:

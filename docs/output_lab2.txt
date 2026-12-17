@@ -17,12 +17,17 @@
 [4] info on book 2
   id  title           topic                quantity  price
   --  --------------  -------------------  --------  -----
+  2   RPCs for Noobs  distributed systems  5         50.0 
   2   RPCs for Noobs  distributed systems  4         50.0 
 
 [5] set book 2 to 2 copies
   restocked RPCs for Noobs: now 2 in stock
 
 [6] buy book 2 (copy 1 of 2)
+  OK: bought book RPCs for Noobs (order #1)
+
+[7] buy book 2 (copy 2 of 2)
+  OK: bought book RPCs for Noobs (order #2)
   OK: bought book RPCs for Noobs (order #503)
 
 [7] buy book 2 (copy 2 of 2)
@@ -40,6 +45,7 @@
   restocked RPCs for Noobs: now 5 in stock
 
 [11] buy book 2 after restock
+  OK: bought book RPCs for Noobs (order #4)
   OK: bought book RPCs for Noobs (order #506)
 
 [12] buy unknown book 99 -> 404
@@ -52,6 +58,11 @@
   ERROR (409): insufficient stock
 
 [15] order log
+  order_id  book_id  title           price  timestamp           
+  --------  -------  --------------  -----  --------------------
+  1         2        RPCs for Noobs  50.0   2026-12-15T09:07:27Z
+  2         2        RPCs for Noobs  50.0   2026-12-15T09:07:27Z
+  4         2        RPCs for Noobs  50.0   2026-12-15T09:07:27Z
   order_id  book_id  title                                               price  timestamp           
   --------  -------  --------------------------------------------------  -----  --------------------
   1         2        RPCs for Noobs                                      50.0   2026-12-13T19:23:13Z
